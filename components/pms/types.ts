@@ -78,6 +78,7 @@ export type StockMovementType =
   | "Returned to Warehouse"
   | "Damaged and Approved"
   | "Stock Adjustment"
+  | "Transferred between staff"
 
 export interface StockMovement {
   id: string

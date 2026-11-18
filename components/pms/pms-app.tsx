@@ -20,6 +20,7 @@ import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
 import { clearToken, getToken, type AuthUser } from "@/lib/auth"
 import { newId } from "@/lib/utils"
+import { buildWorkspaceNotices, loadReadNoticeIds, persistReadNoticeIds } from "@/lib/workspace-notices"
 import {
   mapMaterial,
   mapPayment,
@@ -74,6 +75,7 @@ export function PmsApp() {
   const [damageReports, setDamageReports] = useState<DamageReport[]>([])
   const [payments, setPayments] = useState<SessionRecord[]>([])
   const [reports, setReports] = useState<SessionRecord[]>([])
+  const [readNoticeIds, setReadNoticeIds] = useState<Set<string>>(new Set())
 
   const isInstallerView = user?.role === "Installation Staff"
   const activeInstaller = useMemo(() => {
@@ -87,8 +89,11 @@ export function PmsApp() {
     if (!activeInstaller) return []
     return jobs.filter((job) => job.staffIds?.includes(activeInstaller.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === activeInstaller.name.toLowerCase()))
   }, [activeInstaller, isInstallerView, jobs])
-  const visibleReports = useMemo(() => reports.filter((record) => !isInstallerView || Boolean(activeInstaller && (record.staffId === activeInstaller.id || visibleJobs.some((job) => job.fn.toLowerCase() === record.primary.toLowerCase())))), [activeInstaller, isInstallerView, reports, visibleJobs])
+  const visibleReports = useMemo(() => reports.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, reports])
   const visiblePayments = useMemo(() => payments.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, payments])
+  const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
+  const notices = useMemo(() => buildWorkspaceNotices({ jobs: visibleJobs, damageReports: visibleDamageReports, payments: visiblePayments, reports: visibleReports }), [visibleDamageReports, visibleJobs, visiblePayments, visibleReports])
+  const unreadNoticeCount = notices.filter((notice) => !readNoticeIds.has(notice.id)).length
   const materialUsage = useMemo(() => usagesFromMovements(movements), [movements])
   const visibleMaterialUsage = useMemo(() => materialUsage.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, materialUsage])
   const materials = useMemo(() => catalog.map((item) => ({ id: item.id, primary: item.name, secondary: item.code || "No code", detail: item.unit, status: item.active ? "Active" : "Inactive", createdAt: item.createdAt })), [catalog])
@@ -139,11 +144,34 @@ export function PmsApp() {
     }
   }, [reload, router])
 
+  useEffect(() => {
+    if (!user?.id) return
+    setReadNoticeIds(loadReadNoticeIds(user.id))
+  }, [user?.id])
+
   function openPage(page: PageKey) {
     const installerPages: PageKey[] = ["overview", "jobs", "returns", "damage", "reports", "payments", "notifications", "settings"]
     if (isInstallerView && !installerPages.includes(page)) return
     setActivePage(page)
     setSearch("")
+  }
+
+  function markNoticeRead(id: string) {
+    if (!user) return
+    setReadNoticeIds((current) => {
+      if (current.has(id)) return current
+      const next = new Set(current)
+      next.add(id)
+      persistReadNoticeIds(user.id, next)
+      return next
+    })
+  }
+
+  function markAllNoticesRead() {
+    if (!user) return
+    const next = new Set(notices.map((notice) => notice.id))
+    persistReadNoticeIds(user.id, next)
+    setReadNoticeIds(next)
   }
 
   async function saveRecord(record: RecordSave) {
@@ -289,11 +317,22 @@ export function PmsApp() {
     }
   }
 
+  async function transferMaterials(input: { fromStaffId: string; toStaffId: string; notes: string; items: { materialId: string; quantity: number }[] }) {
+    try {
+      await api("/inventory/transfers", { method: "POST", body: JSON.stringify(input) })
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
   async function saveNewJobReport(input: NewJobReportSave) {
     const job = findJobByFn(visibleJobs, input.jobFn)
     if (!job) return "Enter the FN of a job assigned to you."
     if (!user) return "Sign in again to submit this report."
     try {
+      if (job.status === "Completed") return "This job is already completed."
       await api("/inventory/consumptions", {
         method: "POST",
         body: JSON.stringify({
@@ -385,8 +424,13 @@ export function PmsApp() {
   }
 
   function openWorkReport(jobFn = "", status: ReportStatus = "In Progress") {
-    setReportJobFn(jobFn)
-    setReportInitialStatus(status)
+    const fn = typeof jobFn === "string" ? jobFn : ""
+    if (fn) {
+      const job = findJobByFn(visibleJobs, fn)
+      if (job?.status === "Completed") return
+    }
+    setReportJobFn(fn)
+    setReportInitialStatus(typeof status === "string" ? status : "In Progress")
     setDialogKind("report")
   }
 
@@ -445,7 +489,7 @@ export function PmsApp() {
               <input value={search} onChange={(event) => onGlobalSearch(event.target.value)} placeholder="Search by FN or customer" aria-label="Search jobs by FN or customer" />
               {search && <button type="button" className="search-clear" onClick={() => setSearch("")} aria-label="Clear search"><X size={13} /></button>}
             </label>
-            <button type="button" onClick={() => openPage("notifications")} className="icon-button topbar-icon" aria-label="Open notifications"><Bell size={17} strokeWidth={1.8} /></button>
+            <button type="button" onClick={() => openPage("notifications")} className="icon-button topbar-icon relative" aria-label={unreadNoticeCount ? `Open notifications, ${unreadNoticeCount} unread` : "Open notifications"}><Bell size={17} strokeWidth={1.8} />{unreadNoticeCount > 0 && <span className="topbar-bell-count">{unreadNoticeCount > 99 ? "99+" : unreadNoticeCount}</span>}</button>
             <span className="topbar-divider" aria-hidden="true" />
             <AccountMenu name={user.name} role={user.role as StaffRole} email={user.email} onSettings={() => openPage("settings")} />
           </div>
@@ -515,6 +559,7 @@ export function PmsApp() {
               onCreateMaterial={() => setDialogKind("material")}
               onReceive={receiveStock}
               onIssue={issueMaterials}
+              onTransfer={transferMaterials}
               onConsume={consumeMaterials}
               onReturn={returnMaterials}
               onSubmitDamage={submitDamageReport}
@@ -538,6 +583,12 @@ export function PmsApp() {
               onUpdateStaff={updateStaffStatus}
               onChangeRole={updateStaffRole}
               onReviewDamage={() => undefined}
+              viewer={activeInstaller}
+              showCompanySettings={!isInstallerView}
+              notices={notices}
+              readNoticeIds={readNoticeIds}
+              onMarkNoticeRead={markNoticeRead}
+              onMarkAllNoticesRead={markAllNoticesRead}
             />
           )}
           {!isInstallerView && activePage === "staff" && <section className="surface-card p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#202623]">Recent role changes</h3><p className="mt-1 text-[11px] text-[#838A85]">Role updates recorded during this session</p></div><span className="status-badge">{roleAudit.length} changes</span></div>{roleAudit.length ? <div className="mt-3 flex flex-col divide-y divide-[#F0F0EB]">{roleAudit.slice(0, 6).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11px]"><span className="font-medium text-[#303733]">{entry.staffName}</span><span className="text-[#737A75]">{entry.from} → {entry.to}</span><time className="text-[#8A908C]">{new Date(entry.changedAt).toLocaleString("en-GB")}</time></div>)}</div> : <p className="mt-3 text-[11px] text-[#858C87]">Role changes made in this workspace will be listed here.</p>}</section>}

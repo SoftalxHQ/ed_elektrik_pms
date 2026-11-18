@@ -46,7 +46,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     throw new ApiError("Could not reach the API.", 0)
   }
 
-  if (response.status === 401 && !path.startsWith("/auth/token")) {
+  if (response.status === 401 && !path.startsWith("/auth/token") && !path.startsWith("/auth/otp")) {
     clearToken()
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
       window.location.assign("/login")

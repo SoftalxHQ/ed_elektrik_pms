@@ -35,6 +35,7 @@ export type ApiReport = {
   reference: string
   jobId: string
   fn: string
+  customer?: string
   staffId: string
   staffName: string
   status: string
@@ -119,6 +120,7 @@ export function mapReport(report: ApiReport): SessionRecord {
     status: report.status,
     createdAt: report.createdAt,
     staffId: report.staffId,
+    customer: report.customer,
     staffName: report.staffName,
     reference: report.reference,
     installationDate: report.installationDate,

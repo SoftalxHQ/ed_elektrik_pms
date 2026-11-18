@@ -1,12 +1,12 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Package, Plus, RotateCcw, ShieldAlert, Trash2 } from "lucide-react"
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, Package, Plus, RotateCcw, ShieldAlert, Trash2 } from "lucide-react"
 import { getLocationBalance, getMaterialBalances, staffLocation, WAREHOUSE_LOCATION } from "./inventory-ledger"
 import type { DamageReport, DamageStatus, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
 
 type InventoryPage = "materials" | "issuance" | "returns" | "damage" | "ledger"
-type DialogKind = "receive" | "issue" | "consume" | "return" | "damage" | null
+type DialogKind = "receive" | "issue" | "consume" | "return" | "damage" | "transfer" | null
 type MovementLine = { materialId: string; quantity: string }
 
 interface InventoryWorkspaceProps {
@@ -19,6 +19,7 @@ interface InventoryWorkspaceProps {
   onCreateMaterial: () => void
   onReceive: (input: { materialId: string; quantity: number; notes: string }) => string | Promise<string>
   onIssue: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
+  onTransfer: (input: { fromStaffId: string; toStaffId: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
   onConsume: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
   onReturn: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
   onSubmitDamage: (input: { staffId: string; fn: string; materialId: string; quantity: number; category: string; explanation: string }) => string | Promise<string>
@@ -30,17 +31,17 @@ interface InventoryWorkspaceProps {
 
 const pageMeta: Record<InventoryPage, { title: string; eyebrow: string; description: string }> = {
   materials: { title: "Material catalogue", eyebrow: "WAREHOUSE & CUSTODY", description: "Track warehouse stock and staff custody from the movement ledger." },
-  issuance: { title: "Material issuance", eyebrow: "PICKUP WORKFLOW", description: "Issue available warehouse stock to a staff member and installation FN." },
+  issuance: { title: "Material issuance", eyebrow: "PICKUP WORKFLOW", description: "Issue warehouse stock to staff, or transfer custody from one staff member to another." },
   returns: { title: "Material returns", eyebrow: "RETURN WORKFLOW", description: "Reconcile unused material back into warehouse stock." },
   damage: { title: "Damage reports", eyebrow: "ADMIN APPROVAL", description: "Review damaged materials separately from normal consumption." },
-  ledger: { title: "Stock movement ledger", eyebrow: "APPEND-ONLY HISTORY", description: "Trace each receipt, issue, use, return and approved loss." },
+  ledger: { title: "Stock movement ledger", eyebrow: "APPEND-ONLY HISTORY", description: "Trace each receipt, issue, transfer, use, return and approved loss." },
 }
 
 const formatQuantity = (quantity: number, unit: string) => `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 }).format(quantity)} ${unit}`
 const shortDate = (date: string) => new Date(date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
 export function InventoryWorkspace(props: InventoryWorkspaceProps) {
-  const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true, launchDialog, onLaunchHandled } = props
+  const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onTransfer, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true, launchDialog, onLaunchHandled } = props
   const [dialog, setDialog] = useState<DialogKind>(null)
   const [staffFilter, setStaffFilter] = useState("all")
   const [materialFilter, setMaterialFilter] = useState("all")
@@ -49,6 +50,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
   const [dateTo, setDateTo] = useState("")
   const [error, setError] = useState("")
   const [staffId, setStaffId] = useState("")
+  const [toStaffId, setToStaffId] = useState("")
   const [fn, setFn] = useState("")
   const [notes, setNotes] = useState("")
   const [category, setCategory] = useState("Accidental damage during installation")
@@ -65,7 +67,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
   const filteredMovements = movements.filter((movement) => {
     const term = movementSearch.trim().toLowerCase()
     const movementDay = movement.createdAt.slice(0, 10)
-    return (staffFilter === "all" || movement.staffId === staffFilter) && (materialFilter === "all" || movement.materialId === materialFilter) && (!term || `${movement.reference} ${movement.relatedReference ?? ""} ${movement.staffName ?? ""} ${movement.materialName} ${movement.fn ?? ""}`.toLowerCase().includes(term)) && (!dateFrom || movementDay >= dateFrom) && (!dateTo || movementDay <= dateTo)
+    return (staffFilter === "all" || movement.staffId === staffFilter || movement.source === staffLocation(staffFilter) || movement.destination === staffLocation(staffFilter)) && (materialFilter === "all" || movement.materialId === materialFilter) && (!term || `${movement.reference} ${movement.relatedReference ?? ""} ${movement.staffName ?? ""} ${movement.materialName} ${movement.fn ?? ""}`.toLowerCase().includes(term)) && (!dateFrom || movementDay >= dateFrom) && (!dateTo || movementDay <= dateTo)
   })
   const pendingDamage = damageReports.filter((report) => report.status === "Pending Approval")
   const metadata = page === "damage" && !canReviewDamage ? { title: "My damage reports", eyebrow: "INSTALLER FIELD REPORTS", description: "Report damaged materials against an assigned installation and track administrator review." } : pageMeta[page]
@@ -76,6 +78,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
     setDialog(kind)
     setError("")
     setStaffId(activeStaff[0]?.id ?? "")
+    setToStaffId(activeStaff.find((member) => member.id !== activeStaff[0]?.id)?.id ?? "")
     setFn("")
     setNotes("")
     setCategory("Accidental damage during installation")
@@ -111,7 +114,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       let result = ""
       if (dialog === "receive") {
         result = await onReceive({ materialId: rows[0]?.materialId ?? "", quantity: Number(rows[0]?.quantity), notes: notes.trim() })
-      } else if (dialog === "issue" || dialog === "consume" || dialog === "return") {
+      } else if (dialog === "issue" || dialog === "consume" || dialog === "return" || dialog === "transfer") {
         const items = rows.map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
         if (!items.length || items.some((item) => !item.materialId || !Number.isFinite(item.quantity) || item.quantity <= 0)) {
           submittingRef.current = false
@@ -123,8 +126,26 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
           setSaving(false)
           return setError("Use one line per material; combine duplicate material quantities.")
         }
-        const input = { staffId, fn, notes: notes.trim(), items }
-        result = await (dialog === "issue" ? onIssue(input) : dialog === "consume" ? onConsume(input) : onReturn(input))
+        if (dialog === "transfer") {
+          if (!staffId || !toStaffId || staffId === toStaffId) {
+            submittingRef.current = false
+            setSaving(false)
+            return setError("Choose two different staff members for a transfer.")
+          }
+          const over = items.find((item) => {
+            const material = materials.find((entry) => entry.id === item.materialId)
+            return !material || getLocationBalance(movements, item.materialId, staffLocation(staffId)) < item.quantity
+          })
+          if (over) {
+            submittingRef.current = false
+            setSaving(false)
+            return setError("Transfer quantity cannot exceed the sending staff member's custody.")
+          }
+          result = await onTransfer({ fromStaffId: staffId, toStaffId, notes: notes.trim(), items })
+        } else {
+          const input = { staffId, fn, notes: notes.trim(), items }
+          result = await (dialog === "issue" ? onIssue(input) : dialog === "consume" ? onConsume(input) : onReturn(input))
+        }
       } else if (dialog === "damage") {
         result = await onSubmitDamage({ staffId, fn, materialId: rows[0]?.materialId ?? "", quantity: Number(quantity), category, explanation: explanation.trim() })
       }
@@ -165,7 +186,10 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
         </div>
         <div className="flex flex-wrap gap-2">
           {page === "materials" && <><button type="button" className="button-secondary" onClick={onCreateMaterial}><Plus size={15} /> Add material</button><button type="button" className="button-primary" onClick={() => openDialog("receive")}><ArrowDownToLine size={15} /> Receive stock</button></>}
-          {page === "issuance" && <button type="button" className="button-primary" onClick={() => openDialog("issue")}><ArrowUpFromLine size={15} /> Issue materials</button>}
+          {page === "issuance" && <>
+            <button type="button" className="button-secondary" onClick={() => openDialog("transfer")}><ArrowLeftRight size={15} /> Transfer between staff</button>
+            <button type="button" className="button-primary" onClick={() => openDialog("issue")}><ArrowUpFromLine size={15} /> Issue materials</button>
+          </>}
           {page === "returns" && <>
             <button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={15} /> Record usage</button>
             <button type="button" className="button-primary" onClick={() => openDialog("return")}><RotateCcw size={15} /> Record return</button>
@@ -194,8 +218,8 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
           <label className="sr-only" htmlFor="movement-date-from">From date</label><input id="movement-date-from" className="field-input !min-h-[34px] !w-auto" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
           <label className="sr-only" htmlFor="movement-date-to">To date</label><input id="movement-date-to" className="field-input !min-h-[34px] !w-auto" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
         </div>
-        <section className="surface-card overflow-hidden"><PanelTitle title={page === "issuance" ? "Recent material issuance" : "Confirmed material returns"} caption="Each line is a traceable stock movement with a related pickup reference." />
-          {filteredMovements.filter((movement) => movement.type === (page === "issuance" ? "Issued to Staff" : "Returned to Warehouse")).length ? <MovementTable movements={filteredMovements.filter((movement) => movement.type === (page === "issuance" ? "Issued to Staff" : "Returned to Warehouse"))} staff={staff} /> : <Empty title={page === "issuance" ? "No material pickups yet" : "No material returns yet"} description={page === "issuance" ? "Issue stock to a staff member to start the custody history." : "Record a confirmed return to update staff and warehouse balances."} />}
+        <section className="surface-card overflow-hidden"><PanelTitle title={page === "issuance" ? "Recent issuance and transfers" : "Confirmed material returns"} caption="Each line is a traceable stock movement with a related batch reference." />
+          {filteredMovements.filter((movement) => page === "issuance" ? movement.type === "Issued to Staff" || movement.type === "Transferred between staff" : movement.type === "Returned to Warehouse").length ? <MovementTable movements={filteredMovements.filter((movement) => page === "issuance" ? movement.type === "Issued to Staff" || movement.type === "Transferred between staff" : movement.type === "Returned to Warehouse")} staff={staff} /> : <Empty title={page === "issuance" ? "No material pickups yet" : "No material returns yet"} description={page === "issuance" ? "Issue stock or transfer custody between staff to start the history." : "Record a confirmed return to update staff and warehouse balances."} />}
         </section>
       </>}
 
@@ -215,18 +239,20 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       {(page === "materials" || page === "issuance" || page === "returns" || page === "ledger") && <section className="surface-card p-4 sm:p-5"><h3 className="text-sm font-semibold text-[#202623]">Staff material balances</h3><p className="mt-1 text-[11px] text-[#838A85]">Suspended staff custody remains accounted for until movements reconcile it.</p>{staff.length ? <div className="mt-3 overflow-x-auto"><table className="data-table min-w-[620px]"><thead><tr><th>Staff</th><th>Role</th><th>Materials held</th></tr></thead><tbody>{staff.map((member) => { const held = materials.flatMap((material) => { const amount = getLocationBalance(movements, material.id, staffLocation(member.id)); return amount > 0 ? [`${material.name}: ${formatQuantity(amount, material.unit)}`] : [] }); return <tr key={member.id}><td className="font-medium text-[#252C28]">{member.name}<span className="mt-1 block text-[10px] text-[#838A85]">{member.staffId}</span></td><td>{member.role}</td><td>{held.length ? held.join(" · ") : "No outstanding custody"}</td></tr> })}</tbody></table></div> : <p className="mt-3 text-xs text-[#858C87]">Create staff profiles to assign and track material custody.</p>}</section>}
 
       {dialog && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex max-h-[calc(100dvh-110px)] flex-col"><div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
-        {dialog !== "receive" && <div className="form-grid"><Select label="Staff member" value={staffId} onChange={setStaffId} options={activeStaff.map((member) => [member.id, `${member.name} · ${member.staffId}`])} /><Select label="Related installation FN" value={fn} onChange={setFn} options={jobs.map((job) => [job.fn, `${job.fn} · ${job.customer}`])} /></div>}
+        {dialog === "transfer" && <div className="form-grid"><Select label="From staff member" value={staffId} onChange={setStaffId} options={activeStaff.map((member) => [member.id, `${member.name} · ${member.staffId}`])} /><Select label="To staff member" value={toStaffId} onChange={setToStaffId} options={activeStaff.filter((member) => member.id !== staffId).map((member) => [member.id, `${member.name} · ${member.staffId}`])} /></div>}
+        {dialog !== "receive" && dialog !== "transfer" && <div className="form-grid"><Select label="Staff member" value={staffId} onChange={setStaffId} options={activeStaff.map((member) => [member.id, `${member.name} · ${member.staffId}`])} /><Select label="Related installation FN" value={fn} onChange={setFn} options={jobs.map((job) => [job.fn, `${job.fn} · ${job.customer}`])} /></div>}
         {dialog === "damage" ? <><Select label="Material" value={rows[0]?.materialId ?? ""} onChange={(value) => updateRow(0, "materialId", value)} options={materials.filter((material) => material.active).map((material) => [material.id, `${material.name} (${material.unit})`])} /><div className="form-grid"><Field label="Quantity reported" type="number" min="0.001" step="any" value={quantity} onChange={setQuantity} required /><Select label="Damage category" value={category} onChange={setCategory} options={[["Accidental damage during installation", "Accidental damage during installation"], ["Defective", "Material defective before installation"], ["Transportation", "Damaged during transportation"], ["Handling", "Material damaged during handling"], ["Other", "Other"]]} /></div><TextArea label="Explanation" value={explanation} onChange={setExplanation} required /><div className="form-note"><strong>Pending approval</strong><span> Submitting a report does not change warehouse stock or staff custody. Only an approved quantity is accounted for.</span></div></> : <>
-          {rows.map((row, index) => <div key={index} className="form-grid items-end"><Select label={`Material ${index + 1}`} value={row.materialId} onChange={(value) => updateRow(index, "materialId", value)} options={materials.filter((material) => material.active).map((material) => [material.id, `${material.name} (${material.unit}) · warehouse ${formatQuantity(balances[material.id]?.warehouse ?? 0, material.unit)}`])} /><div className="flex items-end gap-2"><Field label="Quantity" type="number" min="0.001" step="any" value={row.quantity} onChange={(value) => updateRow(index, "quantity", value)} required /><button className="icon-button mb-0.5" type="button" aria-label={`Remove material line ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}><Trash2 size={15} /></button></div></div>)}
+          {rows.map((row, index) => <div key={index} className="form-grid items-end"><Select label={`Material ${index + 1}`} value={row.materialId} onChange={(value) => updateRow(index, "materialId", value)} options={materials.filter((material) => material.active).map((material) => [material.id, dialog === "transfer" ? `${material.name} (${material.unit}) · custody ${formatQuantity(getLocationBalance(movements, material.id, staffLocation(staffId)), material.unit)}` : `${material.name} (${material.unit}) · warehouse ${formatQuantity(balances[material.id]?.warehouse ?? 0, material.unit)}`])} /><div className="flex items-end gap-2"><Field label="Quantity" type="number" min="0.001" step="any" value={row.quantity} onChange={(value) => updateRow(index, "quantity", value)} required /><button className="icon-button mb-0.5" type="button" aria-label={`Remove material line ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}><Trash2 size={15} /></button></div></div>)}
           {dialog !== "receive" && <button type="button" className="button-secondary self-start !min-h-8 !text-[10px]" onClick={() => setRows((current) => [...current, { materialId: materials.find((material) => material.active && !current.some((row) => row.materialId === material.id))?.id ?? "", quantity: "" }])}><Plus size={13} /> Add material line</button>}
           {dialog === "receive" && <div className="form-note"><strong>Stock receipt</strong><span> New stock is recorded into the warehouse as a traceable inbound movement.</span></div>}
           {dialog === "issue" && <div className="form-note"><strong>Issuance transfers custody</strong><span> Warehouse stock decreases and the selected staff member&apos;s balance increases.</span></div>}
+          {dialog === "transfer" && <div className="form-note"><strong>Staff-to-staff transfer</strong><span> Custody moves from the sending staff member to the receiving staff member. Warehouse stock does not change.</span></div>}
           {dialog === "consume" && <div className="form-note"><strong>Daily job report usage</strong><span> Consumption reduces staff custody only. Every line is tied to the selected installation FN.</span></div>}
           {dialog === "return" && <div className="form-note"><strong>Confirmed return</strong><span> Staff custody decreases and warehouse stock increases for each returned line.</span></div>}
         </>}
         {dialog !== "damage" && <TextArea label="Remarks" value={notes} onChange={setNotes} />}
         {error && <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p>}
-      </div><div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6"><button type="button" className="button-quiet" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : dialog === "damage" ? "Submit for approval" : dialog === "issue" ? "Confirm issuance" : dialog === "consume" ? "Submit daily report" : dialog === "return" ? "Confirm return" : "Record stock receipt"}</button></div></form></section></div>}
+      </div><div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6"><button type="button" className="button-quiet" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : dialog === "damage" ? "Submit for approval" : dialog === "issue" ? "Confirm issuance" : dialog === "transfer" ? "Confirm transfer" : dialog === "consume" ? "Submit daily report" : dialog === "return" ? "Confirm return" : "Record stock receipt"}</button></div></form></section></div>}
     </div>
   )
 }
@@ -255,7 +281,7 @@ function Empty({ title, description }: { title: string; description: string }) {
 }
 
 function dialogTitle(kind: Exclude<DialogKind, null>) {
-  return { receive: "Receive warehouse stock", issue: "Issue materials to staff", consume: "Submit daily material usage", return: "Confirm unused material return", damage: "Report damaged material" }[kind]
+  return { receive: "Receive warehouse stock", issue: "Issue materials to staff", transfer: "Transfer materials between staff", consume: "Submit daily material usage", return: "Confirm unused material return", damage: "Report damaged material" }[kind]
 }
 
 function Field({ label, value, onChange, required, type = "text", min, step }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: string; min?: string; step?: string }) {

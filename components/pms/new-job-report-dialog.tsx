@@ -79,6 +79,10 @@ export function NewJobReportDialog({
       setError("Enter the FN of a job assigned to you.")
       return
     }
+    if (job.status === "Completed") {
+      setError("This job is already completed.")
+      return
+    }
     const items = rows.map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
     if (!items.length || items.some((item) => !item.materialId || !Number.isFinite(item.quantity) || item.quantity <= 0)) {
       setError("Choose a material and enter a quantity greater than zero for every line.")

@@ -19,13 +19,11 @@ export function getLocationBalance(movements: StockMovement[], materialId: strin
 export function getMaterialBalances(movements: StockMovement[], materialId: string) {
   return {
     warehouse: getLocationBalance(movements, materialId, WAREHOUSE_LOCATION),
-    staffCustody: movements
-      .filter((movement) => movement.materialId === materialId && movement.staffId)
-      .reduce((balance, movement) => {
-        if (movement.destination === staffLocation(movement.staffId!)) return balance + movement.quantity
-        if (movement.source === staffLocation(movement.staffId!)) return balance - movement.quantity
-        return balance
-      }, 0),
+    staffCustody: [...new Set(
+      movements
+        .filter((movement) => movement.materialId === materialId)
+        .flatMap((movement) => [movement.source, movement.destination].filter((location) => location.startsWith("staff:"))),
+    )].reduce((sum, location) => sum + getLocationBalance(movements, materialId, location), 0),
   }
 }
 

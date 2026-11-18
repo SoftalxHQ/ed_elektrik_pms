@@ -123,6 +123,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .search-clear { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border: 0; background: transparent; color: #8A908C; }
 .icon-button { display: inline-flex; width: 34px; height: 34px; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #68716A; transition: background 120ms ease, border-color 120ms ease; }
 .icon-button:hover { border-color: #E6E6E0; background: #F8F7F3; }
+.topbar-bell-count { position: absolute; top: 2px; right: 2px; display: inline-flex; min-width: 15px; height: 15px; align-items: center; justify-content: center; border-radius: 8px; background: #F36B38; padding: 0 4px; color: #fff; font-size: 8px; font-weight: 700; line-height: 1; }
 .topbar-divider { width: 1px; height: 24px; background: #E6E6E0; }
 .topbar-profile { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; padding: 2px 0; }
 .account-menu-panel { position: absolute; top: calc(100% + 11px); right: 0; z-index: 60; width: min(310px, calc(100vw - 24px)); overflow: hidden; border: 1px solid #E5E5DF; border-radius: 7px; background: #fff; box-shadow: 0 16px 44px rgb(23 28 27 / 16%); }

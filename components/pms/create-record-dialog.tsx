@@ -249,6 +249,10 @@ export function CreateRecordDialog({
       setError("Enter the FN of an existing job.")
       return
     }
+    if (job.status === "Completed") {
+      setError("This job is already completed.")
+      return
+    }
     await onSave({ kind, value: { id, primary: values.fn.trim(), secondary: values.date, detail: values.work.trim(), status: values.reportStatus, customer: job.customer, staffId: currentStaffId || job.staffIds?.[0], reference: `IR-${new Date().getFullYear()}-${id.slice(0, 8).toUpperCase()}`, staffName: staff.find((member) => member.id === currentStaffId)?.name || staff.find((member) => job.staffIds?.includes(member.id))?.name, installationDate: values.installationDate, materialsUsed: values.materialsUsed.trim(), challenges: values.challenges.trim(), remarks: values.remarks.trim(), createdAt: new Date(`${values.date}T00:00:00`).toISOString() } })
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save this record.")
@@ -314,7 +318,7 @@ export function CreateRecordDialog({
               <div className="form-note"><strong>Installer payment</strong><span> The payment is linked to the selected installer assigned to this job. Installation completion is tracked independently.</span></div>
             </>}
             {kind === "report" && <>
-              <div className="form-grid"><label className="field-label" htmlFor="report-job-fn"><span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span><select id="report-job-fn" className="field-input" value={values.fn} required onChange={(event) => update("fn", event.target.value)}><option value="">Select an assigned job</option>{jobs.map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}</select></label><Field label="Report date" type="date" value={values.date} onChange={(value) => update("date", value)} required /></div>
+              <div className="form-grid"><label className="field-label" htmlFor="report-job-fn"><span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span><select id="report-job-fn" className="field-input" value={values.fn} required onChange={(event) => update("fn", event.target.value)}><option value="">Select an assigned job</option>{jobs.filter((job) => job.status !== "Completed").map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}</select></label><Field label="Report date" type="date" value={values.date} onChange={(value) => update("date", value)} required /></div>
               {jobs.find((job) => job.fn.toLowerCase() === values.fn.trim().toLowerCase())?.customer && <p className="-mt-2 text-[10px] text-[#737A75]">Customer: <strong className="font-semibold text-[#454D47]">{jobs.find((job) => job.fn.toLowerCase() === values.fn.trim().toLowerCase())?.customer}</strong></p>}
               <div className="form-grid"><Field label="Installation date" type="date" value={values.installationDate} onChange={(value) => update("installationDate", value)} required /><SelectField label="Installation status" value={values.reportStatus} onChange={(value) => update("reportStatus", value)} options={["Not Started", "In Progress", "Completed", "Unable to Complete", "Requires Follow-up"]} /></div>
               <TextField label="Work completed" value={values.work} onChange={(value) => update("work", value)} required placeholder="Summarise work performed" />

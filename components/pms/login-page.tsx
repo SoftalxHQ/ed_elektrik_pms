@@ -13,11 +13,19 @@ const capabilities = [
   { icon: ShieldCheck, title: "Clear team workflows", detail: "Give administrators and installers the right workspace." },
 ]
 
+type TokenResponse = {
+  accessToken?: string
+  mfaRequired?: boolean
+  challengeId?: string
+}
+
 export function LoginPage() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const [feedback, setFeedback] = useState("")
   const [pending, setPending] = useState(false)
+  const [challengeId, setChallengeId] = useState("")
+  const [otpEmail, setOtpEmail] = useState("")
 
   useEffect(() => {
     if (!getToken()) return
@@ -25,6 +33,12 @@ export function LoginPage() {
       .then(() => router.replace("/"))
       .catch(() => undefined)
   }, [router])
+
+  async function completeSignIn(accessToken: string) {
+    setToken(accessToken)
+    await api<AuthUser>("/me")
+    router.replace("/")
+  }
 
   async function submitLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,13 +48,39 @@ export function LoginPage() {
     setPending(true)
     setFeedback("")
     try {
-      const tokens = await api<{ accessToken: string }>("/auth/token", {
+      const tokens = await api<TokenResponse>("/auth/token", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       })
-      setToken(tokens.accessToken)
-      await api<AuthUser>("/me")
-      router.replace("/")
+      if (tokens.mfaRequired && tokens.challengeId) {
+        setChallengeId(tokens.challengeId)
+        setOtpEmail(email)
+        return
+      }
+      if (!tokens.accessToken) {
+        setFeedback("Sign-in did not return an access token.")
+        return
+      }
+      await completeSignIn(tokens.accessToken)
+    } catch (error) {
+      setFeedback(errorMessage(error))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function submitOtp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const code = String(form.get("code") ?? "").replace(/\D/g, "")
+    setPending(true)
+    setFeedback("")
+    try {
+      const tokens = await api<{ accessToken: string }>("/auth/otp", {
+        method: "POST",
+        body: JSON.stringify({ challengeId, code }),
+      })
+      await completeSignIn(tokens.accessToken)
     } catch (error) {
       setFeedback(errorMessage(error))
     } finally {
@@ -88,38 +128,61 @@ export function LoginPage() {
         </header>
 
         <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col justify-center py-10">
-          <div>
-            <p className="section-kicker">WELCOME BACK</p>
-            <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-[#171C1B]">Sign in to your account</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#737A75]">Use your work email to access your project workspace.</p>
-          </div>
-
-          <form onSubmit={submitLogin} className="mt-8 flex flex-col gap-5">
-            <label htmlFor="login-email" className="field-label !gap-2 text-[11px]">
-              <span>Email address</span>
-              <span className="relative flex items-center">
-                <Mail size={15} aria-hidden="true" className="pointer-events-none absolute left-3 text-[#8A908C]" />
-                <input id="login-email" name="email" type="email" autoComplete="username" required placeholder="you@company.com" className="field-input !min-h-11 !rounded-md !pl-10 !text-[12px]" />
-              </span>
-            </label>
-
-            <label htmlFor="login-password" className="field-label !gap-2 text-[11px]">
-              <span>Password</span>
-              <span className="relative flex items-center">
-                <LockKeyhole size={15} aria-hidden="true" className="pointer-events-none absolute left-3 text-[#8A908C]" />
-                <input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required placeholder="Enter your password" className="field-input !min-h-11 !rounded-md !px-10 !text-[12px]" />
-                <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 inline-flex size-8 items-center justify-center rounded text-[#858C87] transition hover:bg-[#F5F3ED] hover:text-[#343B37] focus-visible:outline-2 focus-visible:outline-[#F36B38]">
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+          {challengeId ? (
+            <>
+              <div>
+                <p className="section-kicker">VERIFY EMAIL</p>
+                <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-[#171C1B]">Enter the 6-digit code</h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#737A75]">We sent a sign-in code to {otpEmail}. It expires in 10 minutes.</p>
+              </div>
+              <form onSubmit={submitOtp} className="mt-8 flex flex-col gap-5">
+                <label htmlFor="login-code" className="field-label !gap-2 text-[11px]">
+                  <span>Verification code</span>
+                  <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} placeholder="000000" className="field-input !min-h-11 !rounded-md !text-center !text-lg !tracking-[0.4em]" />
+                </label>
+                {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
+                <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
+                  <span>{pending ? "Verifying…" : "Verify and sign in"}</span><ArrowRight size={15} />
                 </button>
-              </span>
-            </label>
+                <button type="button" className="button-quiet self-start !px-0" onClick={() => { setChallengeId(""); setFeedback("") }}>Use a different account</button>
+              </form>
+            </>
+          ) : (
+            <>
+              <div>
+                <p className="section-kicker">WELCOME BACK</p>
+                <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-[#171C1B]">Sign in to your account</h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#737A75]">Use your work email to access your project workspace.</p>
+              </div>
 
-            {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
+              <form onSubmit={submitLogin} className="mt-8 flex flex-col gap-5">
+                <label htmlFor="login-email" className="field-label !gap-2 text-[11px]">
+                  <span>Email address</span>
+                  <span className="relative flex items-center">
+                    <Mail size={15} aria-hidden="true" className="pointer-events-none absolute left-3 text-[#8A908C]" />
+                    <input id="login-email" name="email" type="email" autoComplete="username" required placeholder="you@company.com" className="field-input !min-h-11 !rounded-md !pl-10 !text-[12px]" />
+                  </span>
+                </label>
 
-            <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
-              <span>{pending ? "Signing in…" : "Sign in"}</span><ArrowRight size={15} />
-            </button>
-          </form>
+                <label htmlFor="login-password" className="field-label !gap-2 text-[11px]">
+                  <span>Password</span>
+                  <span className="relative flex items-center">
+                    <LockKeyhole size={15} aria-hidden="true" className="pointer-events-none absolute left-3 text-[#8A908C]" />
+                    <input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required placeholder="Enter your password" className="field-input !min-h-11 !rounded-md !px-10 !text-[12px]" />
+                    <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 inline-flex size-8 items-center justify-center rounded text-[#858C87] transition hover:bg-[#F5F3ED] hover:text-[#343B37] focus-visible:outline-2 focus-visible:outline-[#F36B38]">
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </span>
+                </label>
+
+                {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
+
+                <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
+                  <span>{pending ? "Signing in…" : "Sign in"}</span><ArrowRight size={15} />
+                </button>
+              </form>
+            </>
+          )}
         </div>
 
         <footer className="mx-auto flex w-full max-w-[390px] items-center justify-between gap-3 border-t border-[#ECEBE5] pt-4 text-[9px] text-[#929892]">
