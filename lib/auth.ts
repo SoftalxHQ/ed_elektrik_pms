@@ -9,6 +9,7 @@ export type AuthUser = {
   name: string
   status: string
   role: string
+  permissions: string[]
 }
 
 export function getToken() {

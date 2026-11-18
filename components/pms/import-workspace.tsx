@@ -73,7 +73,7 @@ function templateFor(kind: ImportKind) {
     downloadCsv("ed-elektriks-job-import-template.csv", ["FN", "Customer Name", "Customer Phone", "Location", "Installation Type", "Assigned Staff", "Scheduled Date", "Job Status", "Payment Status", "Payment Amount (NGN)"], [])
     return
   }
-  downloadCsv("ed-elektriks-payment-import-template.csv", ["FN", "Customer Name", "Paid to Installer", "Payment Date", "Amount (NGN)", "Payment Reference", "Payment Source", "Payment Status"], [])
+  downloadCsv("ed-elektriks-payment-import-template.csv", ["FN", "Customer Name", "Paid to Staff", "Payment Date", "Amount (NGN)", "Payment Reference", "Payment Source", "Payment Status"], [])
 }
 
 function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs: JobRecord[], staff: StaffRecord[], payments: SessionRecord[]): ImportRow[] {
@@ -99,7 +99,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
       const paymentStatus = getCell(row, "Payment Status")
       const amount = getCell(row, "Payment Amount (NGN)", "Payment Amount", "Amount")
       if (!customer) issues.push("Missing customer name")
-      if (staffNames.length && unknownStaff.length) issues.push(`Unknown installer: ${unknownStaff.join(", ")}`)
+      if (staffNames.length && unknownStaff.length) issues.push(`Unknown staff: ${unknownStaff.join(", ")}`)
       if (scheduledDateRaw && !scheduledDate) issues.push("Invalid scheduled date")
       if (status && !jobStatuses.has(status)) issues.push(`Invalid job status: ${status}`)
       if (paymentStatus && paymentStatus !== "Not recorded" && !paymentStatuses.has(paymentStatus)) issues.push(`Invalid payment status: ${paymentStatus}`)
@@ -117,15 +117,15 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
     const paymentDate = parseDate(row[Object.keys(row).find((key) => normalizeHeader(key) === "paymentdate") ?? ""] ?? getCell(row, "Payment Date", "Date"))
     const reference = getCell(row, "Payment Reference", "Reference")
     const paymentStatus = getCell(row, "Payment Status", "Status")
-    const installerName = getCell(row, "Paid to Installer", "Installer", "Staff")
+    const staffName = getCell(row, "Paid to Staff", "Paid to Installer", "Installer", "Staff")
     const matchedJob = jobs.find((job) => job.fn.trim().toLowerCase() === fn.toLowerCase())
-    const matchedInstaller = staff.find((member) => member.name.toLowerCase() === installerName.toLowerCase())
+    const matchedStaff = staff.find((member) => member.name.toLowerCase() === staffName.toLowerCase())
     if (fn && !matchedJob) issues.push("Unknown job FN")
     if (amount === null) issues.push("Payment amount must be greater than zero")
     if (!paymentDate) issues.push("Missing or invalid payment date")
-    if (!installerName) issues.push("Missing paid-to installer")
-    else if (!matchedInstaller) issues.push(`Unknown installer: ${installerName}`)
-    else if (matchedJob && !matchedJob.staffIds?.includes(matchedInstaller.id) && !matchedJob.staff.split(",").some((name) => name.trim().toLowerCase() === matchedInstaller.name.toLowerCase())) issues.push("Installer is not assigned to this job")
+    if (!staffName) issues.push("Missing paid-to staff")
+    else if (!matchedStaff) issues.push(`Unknown staff: ${staffName}`)
+    else if (matchedJob && !matchedJob.staffIds?.includes(matchedStaff.id) && !matchedJob.staff.split(",").some((name) => name.trim().toLowerCase() === matchedStaff.name.toLowerCase())) issues.push("Staff member is not assigned to this job")
     if (paymentStatus && !paymentStatuses.has(paymentStatus)) issues.push(`Invalid payment status: ${paymentStatus}`)
     if (reference && seenPaymentRefs.has(reference.toLowerCase())) issues.push("Duplicate payment reference")
     if (reference) seenPaymentRefs.add(reference.toLowerCase())
@@ -140,7 +140,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
       rowNumber: index + 2,
       fn: fn || "—",
       summary: amount === null ? "Invalid amount" : new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(amount),
-      recipient: installerName || "Missing installer",
+      recipient: staffName || "Missing staff",
       outcome: issues.length ? "Invalid" : existingPayment ? "Matched existing FN" : "Ready to review",
       issues: existingPayment && !issues.length ? ["This FN has payment history. Import must be reviewed without replacing existing records."] : issues,
     }
@@ -179,7 +179,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       const hasAny = (...names: string[]) => names.some((name) => headers.includes(normalizeHeader(name)))
       const missing = kind === "jobs"
         ? [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny("Customer Name", "Customer") ? ["Customer Name"] : [])]
-        : [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny("Amount (NGN)", "Amount", "Payment Amount") ? ["Amount (NGN)"] : []), ...(!hasAny("Payment Date", "Date") ? ["Payment Date"] : []), ...(!hasAny("Paid to Installer", "Installer", "Staff") ? ["Paid to Installer"] : [])]
+        : [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny("Amount (NGN)", "Amount", "Payment Amount") ? ["Amount (NGN)"] : []), ...(!hasAny("Payment Date", "Date") ? ["Payment Date"] : []), ...(!hasAny("Paid to Staff", "Paid to Installer", "Installer", "Staff") ? ["Paid to Staff"] : [])]
       if (missing.length) throw new Error(`Missing required columns: ${missing.join(", ")}.`)
       const nextRows = buildPreview(kind, rawRows, jobs, staff, payments)
       setRows(nextRows)
@@ -201,7 +201,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       ? [row.rowNumber, row.fn, row.summary, row.recipient ?? "", row.outcome, row.issues.join("; ")]
       : [row.rowNumber, row.fn, row.summary, row.outcome, row.issues.join("; ")])
     const headers = kind === "payments"
-      ? ["Source row", "FN", "Amount (NGN)", "Paid to installer", "Outcome", "Issues"]
+      ? ["Source row", "FN", "Amount (NGN)", "Paid to staff", "Outcome", "Issues"]
       : ["Source row", "FN", "Summary", "Outcome", "Issues"]
     downloadCsv(`${kind}-import-review.csv`, headers, exportRows)
   }
@@ -233,7 +233,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
             <span className="import-type-icon"><FileSpreadsheet size={18} /></span><span className="min-w-0 text-left"><span className="block text-xs font-semibold text-[#303733]">Installation jobs</span><span className="mt-1 block text-[10px] leading-relaxed text-[#858C87]">Create or review job rows by unique FN.</span></span><span className="sr-only">{kind === "jobs" ? "Selected" : ""}</span>
           </button>
           <button type="button" aria-pressed={kind === "payments"} onClick={() => { setKind("payments"); setRows([]); setFilename(""); setError("") }} className={`import-type-card ${kind === "payments" ? "import-type-card-active" : ""}`}>
-            <span className="import-type-icon"><FileSpreadsheet size={18} /></span><span className="min-w-0 text-left"><span className="block text-xs font-semibold text-[#303733]">Payment updates</span><span className="mt-1 block text-[10px] leading-relaxed text-[#858C87]">Match payments to known FNs and assigned installers while preserving history.</span></span><span className="sr-only">{kind === "payments" ? "Selected" : ""}</span>
+            <span className="import-type-icon"><FileSpreadsheet size={18} /></span><span className="min-w-0 text-left"><span className="block text-xs font-semibold text-[#303733]">Payment updates</span><span className="mt-1 block text-[10px] leading-relaxed text-[#858C87]">Match payments to known FNs and assigned staff while preserving history.</span></span><span className="sr-only">{kind === "payments" ? "Selected" : ""}</span>
           </button>
         </div>
       </section>
@@ -261,7 +261,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
             <div><h3 className="text-sm font-semibold text-[#202623]">Import preview</h3><p className="mt-1 text-[11px] text-[#838A85]">{rows.length} rows inspected · no changes applied</p></div>
             {errorRows.length > 0 && <button type="button" onClick={downloadErrors} className="button-secondary h-9"><Download size={14} /> Download review CSV</button>}
           </div>
-          <div className="overflow-x-auto"><table className="data-table min-w-[780px]"><thead><tr><th>Row</th><th>FN</th><th>{kind === "jobs" ? "Customer" : "Amount"}</th>{kind === "payments" && <th>Paid to installer</th>}<th>Review</th><th>Validation details</th></tr></thead><tbody>{rows.map((row) => <tr key={row.rowNumber}><td>{row.rowNumber}</td><td className="font-semibold text-[#252C28]">{row.fn}</td><td>{row.summary}</td>{kind === "payments" && <td>{row.recipient}</td>}<td><span className={`import-outcome import-outcome-${statusTone[row.outcome]}`}>{row.outcome === "Ready to review" ? <Check size={12} /> : row.outcome === "Invalid" ? <AlertTriangle size={12} /> : <Info size={12} />}{row.outcome}</span></td><td>{row.issues.length ? row.issues.join(" · ") : <span className="text-[#4E795A]">Required fields look valid.</span>}</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="data-table min-w-[780px]"><thead><tr><th>Row</th><th>FN</th><th>{kind === "jobs" ? "Customer" : "Amount"}</th>{kind === "payments" && <th>Paid to staff</th>}<th>Review</th><th>Validation details</th></tr></thead><tbody>{rows.map((row) => <tr key={row.rowNumber}><td>{row.rowNumber}</td><td className="font-semibold text-[#252C28]">{row.fn}</td><td>{row.summary}</td>{kind === "payments" && <td>{row.recipient}</td>}<td><span className={`import-outcome import-outcome-${statusTone[row.outcome]}`}>{row.outcome === "Ready to review" ? <Check size={12} /> : row.outcome === "Invalid" ? <AlertTriangle size={12} /> : <Info size={12} />}{row.outcome}</span></td><td>{row.issues.length ? row.issues.join(" · ") : <span className="text-[#4E795A]">Required fields look valid.</span>}</td></tr>)}</tbody></table></div>
           <div className="flex flex-col gap-3 border-t border-[#EDEDE7] bg-[#FBFAF7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p className="max-w-2xl text-[10px] leading-relaxed text-[#777E78]">Existing records are flagged for manual review. The preview does not create, update, or import any records.</p>
             <button type="button" disabled className="button-primary" title="A connected persistent backend is required"><Upload size={14} /> Apply import unavailable</button>

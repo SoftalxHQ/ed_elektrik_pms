@@ -56,6 +56,7 @@ export interface StaffRecord {
   employmentDate: string
   supervisor: string
   status: AccountStatus
+  permissions?: string[]
   createdAt: string
 }
 

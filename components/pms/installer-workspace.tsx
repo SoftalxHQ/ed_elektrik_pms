@@ -18,6 +18,10 @@ export function InstallerWorkspace({
   onCreateReport,
   onCreateUsage,
   onCreateDamage,
+  canCreateReport = true,
+  canConsume = true,
+  canSubmitDamage = true,
+  canViewPayments = true,
 }: {
   member?: StaffRecord
   jobs: JobRecord[]
@@ -31,6 +35,10 @@ export function InstallerWorkspace({
   onCreateReport: (jobFn?: string, status?: ReportStatus) => void
   onCreateUsage: () => void
   onCreateDamage: () => void
+  canCreateReport?: boolean
+  canConsume?: boolean
+  canSubmitDamage?: boolean
+  canViewPayments?: boolean
 }) {
   const fnSet = new Set(jobs.map((job) => job.fn.toLowerCase()))
   const ownReports = reports.filter((report) => (member ? report.staffId === member.id : false) || fnSet.has(report.primary.toLowerCase()))
@@ -46,14 +54,14 @@ export function InstallerWorkspace({
     <div className="flex flex-col gap-5 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="section-kicker">INSTALLER WORKSPACE</p>
+          <p className="section-kicker">STAFF WORKSPACE</p>
           <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{timeOfDayGreeting(member?.name)}</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">Your assigned installations, field reports and payment updates.</p>
         </div>
         <button type="button" onClick={onOpenJobs} className="button-secondary self-start sm:self-auto"><BriefcaseBusiness size={14} /> Find an installation</button>
       </div>
 
-      {!member && <div role="status" className="rounded-md border border-[#E9E3D8] bg-white px-4 py-4 text-xs text-[#737A75]"><strong className="text-[#343B37]">No staff profile is available.</strong> Ask an administrator to create your installer account.</div>}
+      {!member && <div role="status" className="rounded-md border border-[#E9E3D8] bg-white px-4 py-4 text-xs text-[#737A75]"><strong className="text-[#343B37]">No staff profile is available.</strong> Ask an administrator to create your staff account.</div>}
 
       <section aria-label="My installation statistics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric icon={BriefcaseBusiness} label="Assigned jobs" value={jobs.length} />
@@ -68,7 +76,7 @@ export function InstallerWorkspace({
             <div><h3 className="text-sm font-semibold text-[#202623]">My recent jobs</h3><p className="mt-1 text-[11px] text-[#838A85]">Only jobs assigned to you</p></div>
             <button type="button" onClick={onOpenJobs} className="link-button">All jobs <ArrowRight size={13} /></button>
           </div>
-          {jobs.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-4 sm:px-5">{jobs.slice(0, 6).map((job) => <article key={job.id} className="flex flex-wrap items-center gap-3 py-3.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><BriefcaseBusiness size={16} /></span><div className="min-w-[160px] flex-1"><p className="text-xs font-semibold text-[#303733]">{job.fn} · {job.customer}</p><p className="mt-1 truncate text-[10px] text-[#858C87]">{job.type || "Installation"} · {job.scheduledDate || "No scheduled date"}</p></div><div className="flex flex-wrap items-center gap-2"><span className="status-badge" data-status={job.status}>{job.status}</span><span className="status-badge" data-status={job.paymentStatus}>{job.paymentStatus}</span>{job.status !== "Completed" && <button type="button" onClick={() => onCreateReport(job.fn, "Completed")} className="button-primary min-h-8 px-2.5 text-[10px]" aria-label={`Submit job report for ${job.fn}`}>Submit job report</button>}</div></article>)}</div> : <div className="px-5 py-10 text-center"><p className="text-xs font-semibold text-[#343B37]">No assigned jobs yet</p><p className="mt-1 text-[11px] text-[#858C87]">When a job is assigned to you, it will appear here.</p></div>}
+          {jobs.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-4 sm:px-5">{jobs.slice(0, 6).map((job) => <article key={job.id} className="flex flex-wrap items-center gap-3 py-3.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><BriefcaseBusiness size={16} /></span><div className="min-w-[160px] flex-1"><p className="text-xs font-semibold text-[#303733]">{job.fn} · {job.customer}</p><p className="mt-1 truncate text-[10px] text-[#858C87]">{job.type || "Installation"} · {job.scheduledDate || "No scheduled date"}</p></div><div className="flex flex-wrap items-center gap-2"><span className="status-badge" data-status={job.status}>{job.status}</span><span className="status-badge" data-status={job.paymentStatus}>{job.paymentStatus}</span>{canCreateReport && job.status !== "Completed" && <button type="button" onClick={() => onCreateReport(job.fn, "Completed")} className="button-primary min-h-8 px-2.5 text-[10px]" aria-label={`Submit job report for ${job.fn}`}>Submit job report</button>}</div></article>)}</div> : <div className="px-5 py-10 text-center"><p className="text-xs font-semibold text-[#343B37]">No assigned jobs yet</p><p className="mt-1 text-[11px] text-[#858C87]">When a job is assigned to you, it will appear here.</p></div>}
         </div>
 
         <div className="flex flex-col gap-4">
@@ -76,10 +84,10 @@ export function InstallerWorkspace({
             <h3 className="text-sm font-semibold text-[#202623]">Field actions</h3>
             <p className="mt-1 text-[11px] text-[#838A85]">Submit job reports, record material usage or report field damage.</p>
             <div className="mt-4 grid gap-2">
-              <ActionButton icon={FileText} label="Submit job report" onClick={() => onCreateReport()} />
-              <ActionButton icon={Package} label="Record material usage" onClick={onCreateUsage} />
-              <ActionButton icon={ShieldAlert} label="Report damaged material" onClick={onCreateDamage} />
-              <ActionButton icon={CircleDollarSign} label="View payment history" onClick={onOpenPayments} />
+              {canCreateReport && <ActionButton icon={FileText} label="Submit job report" onClick={() => onCreateReport()} />}
+              {canConsume && <ActionButton icon={Package} label="Record material usage" onClick={onCreateUsage} />}
+              {canSubmitDamage && <ActionButton icon={ShieldAlert} label="Report damaged material" onClick={onCreateDamage} />}
+              {canViewPayments && <ActionButton icon={CircleDollarSign} label="View payment history" onClick={onOpenPayments} />}
             </div>
           </section>
           <section className="surface-card p-4 sm:p-5">

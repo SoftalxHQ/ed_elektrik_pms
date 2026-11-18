@@ -25,6 +25,13 @@ interface InventoryWorkspaceProps {
   onSubmitDamage: (input: { staffId: string; fn: string; materialId: string; quantity: number; category: string; explanation: string }) => string | Promise<string>
   onReviewDamage: (id: string, status: Exclude<DamageStatus, "Pending Approval">, quantity: number, reason: string) => string | Promise<string>
   canReviewDamage?: boolean
+  canReceive?: boolean
+  canIssue?: boolean
+  canTransfer?: boolean
+  canConsume?: boolean
+  canReturn?: boolean
+  canManageMaterials?: boolean
+  canSubmitDamage?: boolean
   launchDialog?: "consume" | "return" | null
   onLaunchHandled?: () => void
 }
@@ -41,7 +48,7 @@ const formatQuantity = (quantity: number, unit: string) => `${new Intl.NumberFor
 const shortDate = (date: string) => new Date(date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
 export function InventoryWorkspace(props: InventoryWorkspaceProps) {
-  const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onTransfer, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true, launchDialog, onLaunchHandled } = props
+  const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onTransfer, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true, canReceive = true, canIssue = true, canTransfer = true, canConsume = true, canReturn = true, canManageMaterials = true, canSubmitDamage = true, launchDialog, onLaunchHandled } = props
   const [dialog, setDialog] = useState<DialogKind>(null)
   const [staffFilter, setStaffFilter] = useState("all")
   const [materialFilter, setMaterialFilter] = useState("all")
@@ -70,7 +77,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
     return (staffFilter === "all" || movement.staffId === staffFilter || movement.source === staffLocation(staffFilter) || movement.destination === staffLocation(staffFilter)) && (materialFilter === "all" || movement.materialId === materialFilter) && (!term || `${movement.reference} ${movement.relatedReference ?? ""} ${movement.staffName ?? ""} ${movement.materialName} ${movement.fn ?? ""}`.toLowerCase().includes(term)) && (!dateFrom || movementDay >= dateFrom) && (!dateTo || movementDay <= dateTo)
   })
   const pendingDamage = damageReports.filter((report) => report.status === "Pending Approval")
-  const metadata = page === "damage" && !canReviewDamage ? { title: "My damage reports", eyebrow: "INSTALLER FIELD REPORTS", description: "Report damaged materials against an assigned installation and track administrator review." } : pageMeta[page]
+  const metadata = page === "damage" && !canReviewDamage ? { title: "My damage reports", eyebrow: "FIELD REPORTS", description: "Report damaged materials against an assigned installation and track administrator review." } : pageMeta[page]
   const activeStaff = staff.filter((member) => member.status === "Active")
 
   function openDialog(kind: Exclude<DialogKind, null>) {
@@ -185,16 +192,19 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
           <p className="mt-1.5 text-sm text-[#737A75]">{metadata.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {page === "materials" && <><button type="button" className="button-secondary" onClick={onCreateMaterial}><Plus size={15} /> Add material</button><button type="button" className="button-primary" onClick={() => openDialog("receive")}><ArrowDownToLine size={15} /> Receive stock</button></>}
+          {page === "materials" && <>
+            {canManageMaterials && <button type="button" className="button-secondary" onClick={onCreateMaterial}><Plus size={15} /> Add material</button>}
+            {canReceive && <button type="button" className="button-primary" onClick={() => openDialog("receive")}><ArrowDownToLine size={15} /> Receive stock</button>}
+          </>}
           {page === "issuance" && <>
-            <button type="button" className="button-secondary" onClick={() => openDialog("transfer")}><ArrowLeftRight size={15} /> Transfer between staff</button>
-            <button type="button" className="button-primary" onClick={() => openDialog("issue")}><ArrowUpFromLine size={15} /> Issue materials</button>
+            {canTransfer && <button type="button" className="button-secondary" onClick={() => openDialog("transfer")}><ArrowLeftRight size={15} /> Transfer between staff</button>}
+            {canIssue && <button type="button" className="button-primary" onClick={() => openDialog("issue")}><ArrowUpFromLine size={15} /> Issue materials</button>}
           </>}
           {page === "returns" && <>
-            <button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={15} /> Record usage</button>
-            <button type="button" className="button-primary" onClick={() => openDialog("return")}><RotateCcw size={15} /> Record return</button>
+            {canConsume && <button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={15} /> Record usage</button>}
+            {canReturn && <button type="button" className="button-primary" onClick={() => openDialog("return")}><RotateCcw size={15} /> Record return</button>}
           </>}
-          {page === "damage" && <button type="button" className="button-primary" onClick={() => openDialog("damage")}><ShieldAlert size={15} /> Report damaged material</button>}
+          {page === "damage" && canSubmitDamage && <button type="button" className="button-primary" onClick={() => openDialog("damage")}><ShieldAlert size={15} /> Report damaged material</button>}
         </div>
       </header>
 
@@ -234,7 +244,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
         {filteredMovements.length ? <MovementTable movements={filteredMovements} staff={staff} /> : <Empty title="No stock movements" description="Receive stock, issue materials, submit usage or confirm a return to build the ledger." />}
       </section>}
 
-      {page === "materials" && <div className="flex justify-end"><button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={14} /> Record daily job usage</button><button type="button" className="button-secondary ml-2" onClick={() => openDialog("damage")}><ShieldAlert size={14} /> Report damaged material</button></div>}
+      {page === "materials" && (canConsume || canSubmitDamage) && <div className="flex justify-end">{canConsume && <button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={14} /> Record daily job usage</button>}{canSubmitDamage && <button type="button" className="button-secondary ml-2" onClick={() => openDialog("damage")}><ShieldAlert size={14} /> Report damaged material</button>}</div>}
 
       {(page === "materials" || page === "issuance" || page === "returns" || page === "ledger") && <section className="surface-card p-4 sm:p-5"><h3 className="text-sm font-semibold text-[#202623]">Staff material balances</h3><p className="mt-1 text-[11px] text-[#838A85]">Suspended staff custody remains accounted for until movements reconcile it.</p>{staff.length ? <div className="mt-3 overflow-x-auto"><table className="data-table min-w-[620px]"><thead><tr><th>Staff</th><th>Role</th><th>Materials held</th></tr></thead><tbody>{staff.map((member) => { const held = materials.flatMap((material) => { const amount = getLocationBalance(movements, material.id, staffLocation(member.id)); return amount > 0 ? [`${material.name}: ${formatQuantity(amount, material.unit)}`] : [] }); return <tr key={member.id}><td className="font-medium text-[#252C28]">{member.name}<span className="mt-1 block text-[10px] text-[#838A85]">{member.staffId}</span></td><td>{member.role}</td><td>{held.length ? held.join(" · ") : "No outstanding custody"}</td></tr> })}</tbody></table></div> : <p className="mt-3 text-xs text-[#858C87]">Create staff profiles to assign and track material custody.</p>}</section>}
 

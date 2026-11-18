@@ -28,7 +28,7 @@ interface DashboardProps {
   approvedDamageCount: number
   recentIssuance: StockMovement[]
   pendingDamageReports: DamageReport[]
-  onCreateJob: () => void
+  onCreateJob?: () => void
   onOpenJobs: () => void
   onOpenPage: (page: "staff" | "materials" | "issuance" | "returns" | "damage" | "payments" | "ledger") => void
 }
@@ -102,7 +102,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onOpenJobs} className="button-secondary"><ArrowRight size={15} /> View all jobs</button>
-          <button type="button" onClick={onCreateJob} className="button-primary"><Plus size={16} /> New installation</button>
+          {onCreateJob && <button type="button" onClick={onCreateJob} className="button-primary"><Plus size={16} /> New installation</button>}
         </div>
       </div>
 
@@ -111,8 +111,8 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
         <MetricCard label="Completed jobs" value={String(completed)} hint={`${jobs.length ? Math.round((completed / jobs.length) * 100) : 0}% of all jobs`} icon={ClipboardCheck} tone="green" onClick={onOpenJobs} />
         <MetricCard label="In progress" value={String(inProgress)} hint="Currently on site" icon={Clock3} tone="orange" onClick={onOpenJobs} />
         <MetricCard label="Pending jobs" value={String(pending)} hint={`${awaitingAssignment} assigned`} icon={Clock3} onClick={onOpenJobs} />
-        <MetricCard label="Total installers" value={String(totalStaff)} hint="Staff directory" icon={UsersRound} onClick={() => onOpenPage("staff")} />
-        <MetricCard label="Active installers" value={String(activeStaff)} hint="Currently active" icon={UsersRound} onClick={() => onOpenPage("staff")} />
+        <MetricCard label="Total staff" value={String(totalStaff)} hint="Staff directory" icon={UsersRound} onClick={() => onOpenPage("staff")} />
+        <MetricCard label="Active staff" value={String(activeStaff)} hint="Currently active" icon={UsersRound} onClick={() => onOpenPage("staff")} />
       </section>
 
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.65fr)_minmax(310px,0.9fr)]">
@@ -150,8 +150,8 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
             <p className="mt-1 text-[11px] text-[#838A85]">Activity across the workspace</p>
           </div>
           <div className="flex flex-col gap-0 px-5 sm:px-6">
-            <SnapshotRow icon={CircleDollarSign} label="Jobs with installer payment" value={`${paid}`} note={`${money.format(amountPaidToStaff)} recorded`} onClick={() => onOpenPage("payments")} />
-            <SnapshotRow icon={ArrowDownRight} label="Jobs unpaid to installers" value={`${unpaid}`} note="Outstanding installer payments" onClick={() => onOpenPage("payments")} />
+            <SnapshotRow icon={CircleDollarSign} label="Jobs with staff payment" value={`${paid}`} note={`${money.format(amountPaidToStaff)} recorded`} onClick={() => onOpenPage("payments")} />
+            <SnapshotRow icon={ArrowDownRight} label="Jobs unpaid to staff" value={`${unpaid}`} note="Outstanding staff payments" onClick={() => onOpenPage("payments")} />
             <SnapshotRow icon={Package} label="Materials consumed" value={String(usageCount)} note={usageCount ? "Movement lines recorded" : "No usage recorded"} onClick={() => onOpenPage("ledger")} />
             <SnapshotRow icon={ShieldAlert} label="Damage approvals pending" value={String(pendingDamageCount)} note={`${approvedDamageCount} reports approved`} onClick={() => onOpenPage("damage")} />
           </div>
@@ -182,7 +182,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
             <span className="flex size-11 items-center justify-center rounded-full border border-[#EAEAE3] bg-[#FBFAF7] text-[#858C87]"><BriefcaseBusiness size={19} /></span>
             <p className="mt-3 text-xs font-semibold text-[#343B37]">No installation jobs yet</p>
             <p className="mt-1 max-w-[300px] text-[11px] leading-relaxed text-[#858C87]">Create a job to begin tracking assignments, reports, materials and payments.</p>
-            <button type="button" onClick={onCreateJob} className="button-secondary mt-4"><Plus size={14} /> Create first job</button>
+            {onCreateJob && <button type="button" onClick={onCreateJob} className="button-secondary mt-4"><Plus size={14} /> Create first job</button>}
           </div>
         )}
       </section>

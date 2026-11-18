@@ -11,6 +11,7 @@ export type ApiJob = JobRecord
 export type ApiMaterial = MaterialRecord & { updatedAt?: string }
 export type ApiStaff = Omit<StaffRecord, "supervisor"> & {
   supervisorId?: string
+  permissions?: string[]
   updatedAt?: string
 }
 export type ApiMovement = StockMovement
@@ -76,6 +77,7 @@ export function mapStaff(staff: ApiStaff, directory: ApiStaff[] = []): StaffReco
     employmentDate: staff.employmentDate,
     supervisor: supervisor?.name ?? "",
     status: staff.status,
+    permissions: staff.permissions ?? [],
     createdAt: staff.createdAt,
   }
 }

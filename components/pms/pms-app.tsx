@@ -4,6 +4,9 @@ import { Bell, Menu, Search, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { CreateRecordDialog, type RecordKind, type RecordSave, type ReportStatus, type SessionRecord } from "./create-record-dialog"
+import { StaffDialog } from "./staff-dialog"
+import { can } from "@/lib/permissions"
+import { Sidebar, canOpenPage, type PageKey } from "./sidebar"
 import { AccountMenu } from "./account-menu"
 import { Dashboard } from "./dashboard"
 import { InstallerJobReports } from "./installer-job-reports"
@@ -13,7 +16,6 @@ import { JobsView } from "./jobs-view"
 import { ModuleView } from "./module-view"
 import { InventoryWorkspace } from "./inventory-workspace"
 import { ImportWorkspace } from "./import-workspace"
-import { Sidebar, type PageKey } from "./sidebar"
 import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
 import type { DamageReport, DamageStatus, MaterialRecord, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
 import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
@@ -41,7 +43,7 @@ import {
 const pageLabels: Record<PageKey, string> = {
   overview: "Overview",
   jobs: "Installation jobs",
-  staff: "Installers",
+  staff: "Staff",
   materials: "Material catalogue",
   issuance: "Material issuance",
   returns: "Material returns",
@@ -63,7 +65,8 @@ export function PmsApp() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [search, setSearch] = useState("")
-  const [dialogKind, setDialogKind] = useState<RecordKind | null>(null)
+  const [dialogKind, setDialogKind] = useState<Exclude<RecordKind, "staff"> | null>(null)
+  const [staffDialog, setStaffDialog] = useState<StaffRecord | null | undefined>(undefined)
   const [inventoryLaunch, setInventoryLaunch] = useState<"consume" | "return" | null>(null)
   const [reportJobFn, setReportJobFn] = useState("")
   const [reportInitialStatus, setReportInitialStatus] = useState<ReportStatus>("In Progress")
@@ -77,7 +80,9 @@ export function PmsApp() {
   const [reports, setReports] = useState<SessionRecord[]>([])
   const [readNoticeIds, setReadNoticeIds] = useState<Set<string>>(new Set())
 
-  const isInstallerView = user?.role === "Installation Staff"
+  const isFieldScoped = Boolean(user && !can(user, "staff.view"))
+  const isFieldOverview = Boolean(user && can(user, "reports.create") && !can(user, "jobs.manage"))
+  const isInstallerView = isFieldScoped || isFieldOverview
   const activeInstaller = useMemo(() => {
     if (!user) return undefined
     return staff.find((member) => member.id === user.id) ?? staffFromUser(user)
@@ -150,8 +155,7 @@ export function PmsApp() {
   }, [user?.id])
 
   function openPage(page: PageKey) {
-    const installerPages: PageKey[] = ["overview", "jobs", "returns", "damage", "reports", "payments", "notifications", "settings"]
-    if (isInstallerView && !installerPages.includes(page)) return
+    if (!canOpenPage(user, page)) return
     setActivePage(page)
     setSearch("")
   }
@@ -208,6 +212,7 @@ export function PmsApp() {
             employmentDate: record.value.employmentDate,
             password: record.password,
             status: record.value.status,
+            permissions: record.value.permissions,
           }),
         })
         break
@@ -229,7 +234,7 @@ export function PmsApp() {
       }
       case "payment": {
         const job = jobs.find((entry) => entry.fn.toLowerCase() === record.value.primary.toLowerCase())
-        if (!job || !record.value.staffId) throw new Error("Select an existing job and installer.")
+        if (!job || !record.value.staffId) throw new Error("Select an existing job and staff member.")
         await api("/payments", {
           method: "POST",
           body: JSON.stringify({
@@ -279,18 +284,6 @@ export function PmsApp() {
   async function updateStaffStatus(id: string, status: StaffRecord["status"]) {
     try {
       await api(`/staff/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) })
-      await reload()
-    } catch (error) {
-      setLoadError(errorMessage(error))
-    }
-  }
-
-  async function updateStaffRole(id: string, role: StaffRecord["role"]) {
-    const member = staff.find((entry) => entry.id === id)
-    if (!member || member.role === role) return
-    try {
-      await api(`/staff/${id}/role`, { method: "PATCH", body: JSON.stringify({ role }) })
-      setRoleAudit((current) => [{ id: newId(), staffName: member.name, from: member.role, to: role, changedAt: new Date().toISOString() }, ...current])
       await reload()
     } catch (error) {
       setLoadError(errorMessage(error))
@@ -454,16 +447,23 @@ export function PmsApp() {
         </div>
       )
     }
-    return <div className="flex min-h-dvh items-center justify-center bg-[#FBFAF7] text-sm text-[#737A75]">Loading workspace…</div>
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#FBFAF7]">
+        <div className="brand-mark" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+        <p className="text-sm text-[#737A75]">Loading workspace…</p>
+      </div>
+    )
   }
-
-  const workspaceRole = isInstallerView ? "Installation Staff" : "Administrator"
 
   return (
     <div className="pms-app">
       <Sidebar
         activePage={activePage}
-        roleMode={workspaceRole}
         profileName={user.name}
         profileRole={user.role}
         collapsed={sidebarCollapsed}
@@ -471,7 +471,8 @@ export function PmsApp() {
         onNavigate={openPage}
         onToggle={() => setSidebarCollapsed((current) => !current)}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        pendingDamageCount={isInstallerView ? damageReports.filter((entry) => entry.status === "Pending Approval" && entry.staffId === user.id).length : damageReports.filter((entry) => entry.status === "Pending Approval").length}
+        pendingDamageCount={isFieldScoped ? damageReports.filter((entry) => entry.status === "Pending Approval" && entry.staffId === user.id).length : damageReports.filter((entry) => entry.status === "Pending Approval").length}
+        permissions={user.permissions ?? []}
       />
       <div className={`app-main ${sidebarCollapsed ? "app-main-collapsed" : ""}`}>
         <header className="topbar">
@@ -497,7 +498,7 @@ export function PmsApp() {
 
         <main className="page-content">
           {loadError && <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2 text-xs text-[#A44323]">{loadError}</p>}
-          {activePage === "overview" && isInstallerView ? (
+          {activePage === "overview" && isFieldOverview ? (
             <InstallerWorkspace
               member={activeInstaller}
               jobs={visibleJobs}
@@ -511,6 +512,10 @@ export function PmsApp() {
               onCreateReport={openWorkReport}
               onCreateUsage={openConsume}
               onCreateDamage={() => openPage("damage")}
+              canCreateReport={can(user, "reports.create")}
+              canConsume={can(user, "inventory.consume")}
+              canSubmitDamage={can(user, "damage.submit")}
+              canViewPayments={can(user, "payments.view")}
             />
           ) : activePage === "overview" ? (
             <Dashboard
@@ -527,11 +532,11 @@ export function PmsApp() {
               approvedDamageCount={damageReports.filter((report) => report.status === "Approved").length}
               recentIssuance={movements.filter((movement) => movement.type === "Issued to Staff")}
               pendingDamageReports={damageReports.filter((report) => report.status === "Pending Approval")}
-              onCreateJob={() => setDialogKind("job")}
+              onCreateJob={can(user, "jobs.manage") ? () => setDialogKind("job") : undefined}
               onOpenJobs={() => openPage("jobs")}
               onOpenPage={openPage}
             />
-          ) : activePage === "reports" && isInstallerView ? (
+          ) : activePage === "reports" && isFieldOverview ? (
             <InstallerJobReports
               reports={visibleReports}
               jobs={visibleJobs}
@@ -542,7 +547,7 @@ export function PmsApp() {
               onSaveNewReport={saveNewJobReport}
             />
           ) : activePage === "jobs" ? (
-            <JobsView jobs={visibleJobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={!isInstallerView} reports={visibleReports} onCreateReport={openWorkReport} />
+            <JobsView jobs={visibleJobs} staff={isFieldScoped ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={can(user, "jobs.manage")} reports={visibleReports} onCreateReport={can(user, "reports.create") ? openWorkReport : undefined} />
           ) : activePage === "imports" ? (
             <ImportWorkspace jobs={jobs} staff={staff} payments={payments} />
           ) : ["materials", "issuance", "returns", "damage", "ledger"].includes(activePage) ? (
@@ -553,7 +558,14 @@ export function PmsApp() {
               jobs={isInstallerView ? visibleJobs : jobs}
               movements={isInstallerView ? movements.filter((movement) => movement.staffId === activeInstaller?.id) : movements}
               damageReports={isInstallerView ? damageReports.filter((report) => report.staffId === activeInstaller?.id) : damageReports}
-              canReviewDamage={!isInstallerView}
+              canReviewDamage={can(user, "damage.review")}
+              canReceive={can(user, "inventory.receive")}
+              canIssue={can(user, "inventory.issue")}
+              canTransfer={can(user, "inventory.transfer")}
+              canConsume={can(user, "inventory.consume")}
+              canReturn={can(user, "inventory.return")}
+              canManageMaterials={can(user, "materials.manage")}
+              canSubmitDamage={can(user, "damage.submit")}
               launchDialog={inventoryLaunch}
               onLaunchHandled={() => setInventoryLaunch(null)}
               onCreateMaterial={() => setDialogKind("material")}
@@ -578,13 +590,25 @@ export function PmsApp() {
               damage={[]}
               payments={visiblePayments}
               reports={visibleReports}
-              onCreate={setDialogKind}
-              canCreate={!isInstallerView || activePage === "reports"}
+              onCreate={(kind) => {
+                if (kind === "staff") {
+                  setStaffDialog(null)
+                  return
+                }
+                setDialogKind(kind)
+              }}
+              canCreate={
+                (activePage === "staff" && can(user, "staff.manage")) ||
+                (activePage === "payments" && can(user, "payments.create")) ||
+                (activePage === "reports" && can(user, "reports.create")) ||
+                (activePage === "damage" && can(user, "damage.submit"))
+              }
               onUpdateStaff={updateStaffStatus}
-              onChangeRole={updateStaffRole}
+              onEditStaff={(member) => setStaffDialog(member)}
+              canManageStaff={can(user, "staff.manage")}
               onReviewDamage={() => undefined}
               viewer={activeInstaller}
-              showCompanySettings={!isInstallerView}
+              showCompanySettings={can(user, "settings.company")}
               notices={notices}
               readNoticeIds={readNoticeIds}
               onMarkNoticeRead={markNoticeRead}
@@ -597,6 +621,61 @@ export function PmsApp() {
       </div>
 
       {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} currentStaffId={user.id} initialJobFn={dialogKind === "report" ? reportJobFn : ""} initialReportStatus={reportInitialStatus} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
+      {staffDialog !== undefined && (
+        <StaffDialog
+          member={staffDialog}
+          editor={user}
+          onClose={() => setStaffDialog(undefined)}
+          onSave={async ({ member, password, permissions }) => {
+            if (staffDialog) {
+              await api(`/staff/${member.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                  name: member.name,
+                  email: member.email,
+                  phone: requiredText(member.phone),
+                  address: member.address,
+                  staffId: member.staffId || undefined,
+                  role: member.role,
+                  department: member.department,
+                  jobTitle: member.jobTitle,
+                  employmentDate: member.employmentDate,
+                  password,
+                  status: member.status,
+                  permissions,
+                }),
+              })
+            } else {
+              await api("/staff", {
+                method: "POST",
+                body: JSON.stringify({
+                  name: member.name,
+                  email: member.email,
+                  phone: requiredText(member.phone),
+                  address: member.address,
+                  staffId: member.staffId || undefined,
+                  role: member.role,
+                  department: member.department,
+                  jobTitle: member.jobTitle,
+                  employmentDate: member.employmentDate,
+                  password,
+                  status: member.status,
+                  permissions,
+                }),
+              })
+            }
+            if (staffDialog && staffDialog.role !== member.role) {
+              setRoleAudit((current) => [{ id: newId(), staffName: member.name, from: staffDialog.role, to: member.role, changedAt: new Date().toISOString() }, ...current])
+            }
+            setStaffDialog(undefined)
+            await reload()
+            if (staffDialog?.id === user.id) {
+              const me = await api<AuthUser>("/me")
+              setUser(me)
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -614,6 +693,7 @@ function staffFromUser(user: AuthUser): StaffRecord {
     employmentDate: "",
     supervisor: "",
     status: user.status as StaffRecord["status"],
+    permissions: user.permissions ?? [],
     createdAt: new Date().toISOString(),
   }
 }

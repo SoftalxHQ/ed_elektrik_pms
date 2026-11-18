@@ -195,7 +195,7 @@ export function NewJobReportDialog({
             </button>
             <TextArea label="Challenges encountered" value={challenges} onChange={setChallenges} placeholder="Optional" />
             <TextArea label="Additional remarks" value={remarks} onChange={setRemarks} placeholder="Optional" />
-            <div className="form-note"><strong>Materials used</strong><span> Each line consumes this installer&apos;s custody for the selected FN, then the job report is saved.</span></div>
+            <div className="form-note"><strong>Materials used</strong><span> Each line consumes this staff member&apos;s custody for the selected FN, then the job report is saved.</span></div>
             {error && <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p>}
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6">

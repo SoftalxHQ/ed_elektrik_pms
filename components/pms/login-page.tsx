@@ -10,7 +10,7 @@ import { getToken, setToken, type AuthUser } from "@/lib/auth"
 const capabilities = [
   { icon: FileText, title: "Installation tracking", detail: "Keep job updates and site reports together." },
   { icon: Package, title: "Material accountability", detail: "Follow stock, issuance and field usage." },
-  { icon: ShieldCheck, title: "Clear team workflows", detail: "Give administrators and installers the right workspace." },
+  { icon: ShieldCheck, title: "Clear team workflows", detail: "Give administrators and staff the right workspace." },
 ]
 
 type TokenResponse = {
