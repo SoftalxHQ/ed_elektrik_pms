@@ -1,6 +1,68 @@
+"use client"
+
+import { useEffect } from "react"
+import { X } from "lucide-react"
 import type { SessionRecord } from "./create-record-dialog"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
 import type { DamageReport, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
+
+export function StaffProfileDialog({
+  member,
+  jobs,
+  catalog,
+  movements,
+  damageReports,
+  payments,
+  reports,
+  onClose,
+}: {
+  member: StaffRecord
+  jobs: JobRecord[]
+  catalog: MaterialRecord[]
+  movements: StockMovement[]
+  damageReports: DamageReport[]
+  payments: SessionRecord[]
+  reports: SessionRecord[]
+  onClose: () => void
+}) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="staff-profile-title" className="dialog-panel w-full max-w-[720px]">
+        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+          <div>
+            <p className="section-kicker">STAFF PROFILE</p>
+            <h2 id="staff-profile-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{member.name}</h2>
+            <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.department} · {member.role}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="status-badge" data-status={member.status}>{member.status}</span>
+            <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
+          </div>
+        </div>
+        <div className="max-h-[calc(100dvh-140px)] overflow-y-auto">
+          <StaffProfilePanel
+            member={member}
+            jobs={jobs}
+            catalog={catalog}
+            movements={movements}
+            damageReports={damageReports}
+            payments={payments}
+            reports={reports}
+            embedded
+          />
+        </div>
+      </section>
+    </div>
+  )
+}
 
 export function StaffProfilePanel({
   member,
@@ -10,6 +72,7 @@ export function StaffProfilePanel({
   damageReports,
   payments,
   reports,
+  embedded = false,
 }: {
   member: StaffRecord
   jobs: JobRecord[]
@@ -18,6 +81,7 @@ export function StaffProfilePanel({
   damageReports: DamageReport[]
   payments: SessionRecord[]
   reports: SessionRecord[]
+  embedded?: boolean
 }) {
   const assignedJobs = jobs.filter((job) => job.staffIds?.includes(member.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === member.name.toLowerCase()))
   const memberMovements = movements.filter((movement) => movement.staffId === member.id)
@@ -30,16 +94,7 @@ export function StaffProfilePanel({
   })
   const totalPaid = memberPayments.reduce((sum, payment) => sum + (payment.amountKobo ?? 0) / 100, 0)
   const completed = assignedJobs.filter((job) => job.status === "Completed").length
-  return (
-    <section className="surface-card overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
-        <div>
-          <p className="section-kicker">STAFF PROFILE</p>
-          <h3 className="mt-1 text-base font-semibold text-[#202623]">{member.name}</h3>
-          <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.department} · {member.role}</p>
-        </div>
-        <span className="status-badge" data-status={member.status}>{member.status}</span>
-      </div>
+  const body = (
       <div className="grid gap-4 p-5 xl:grid-cols-2 sm:p-6">
         <div>
           <h4 className="text-xs font-semibold text-[#303733]">Profile information</h4>
@@ -88,6 +143,19 @@ export function StaffProfilePanel({
           )}
         </div>
       </div>
+  )
+  if (embedded) return body
+  return (
+    <section className="surface-card overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
+        <div>
+          <p className="section-kicker">STAFF PROFILE</p>
+          <h3 className="mt-1 text-base font-semibold text-[#202623]">{member.name}</h3>
+          <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.department} · {member.role}</p>
+        </div>
+        <span className="status-badge" data-status={member.status}>{member.status}</span>
+      </div>
+      {body}
     </section>
   )
 }

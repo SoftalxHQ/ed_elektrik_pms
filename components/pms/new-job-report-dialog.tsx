@@ -12,6 +12,8 @@ const formatQuantity = (quantity: number, unit: string) => `${new Intl.NumberFor
 
 type MaterialLine = { materialId: string; quantity: string }
 
+export type JobReportSource = "existing" | "new"
+
 export type NewJobReportSave = {
   jobFn: string
   status: ReportStatus
@@ -21,6 +23,13 @@ export type NewJobReportSave = {
   remarks: string
   items: { materialId: string; quantity: number }[]
   materialsUsed: string
+  newJob?: {
+    customer: string
+    phone: string
+    location: string
+    type: string
+    scheduledDate: string
+  }
 }
 
 export function NewJobReportDialog({
@@ -28,6 +37,9 @@ export function NewJobReportDialog({
   materials,
   movements,
   member,
+  initialJobFn = "",
+  initialStatus = "In Progress",
+  initialSource = "existing",
   onClose,
   onSave,
 }: {
@@ -35,15 +47,25 @@ export function NewJobReportDialog({
   materials: MaterialRecord[]
   movements: StockMovement[]
   member?: StaffRecord
+  initialJobFn?: string
+  initialStatus?: ReportStatus
+  initialSource?: JobReportSource
   onClose: () => void
   onSave: (input: NewJobReportSave) => Promise<string>
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const activeMaterials = materials.filter((material) => material.active)
-  const [fn, setFn] = useState("")
+  const openJobs = jobs.filter((job) => job.status !== "Completed")
+  const [source, setSource] = useState<JobReportSource>(initialJobFn ? "existing" : initialSource)
+  const [fn, setFn] = useState(initialJobFn)
+  const [customer, setCustomer] = useState("")
+  const [phone, setPhone] = useState("")
+  const [location, setLocation] = useState("")
+  const [type, setType] = useState("")
+  const [scheduledDate, setScheduledDate] = useState(today)
   const [date, setDate] = useState(today)
   const [installationDate, setInstallationDate] = useState(today)
-  const [status, setStatus] = useState<ReportStatus>("In Progress")
+  const [status, setStatus] = useState<ReportStatus>(initialStatus)
   const [work, setWork] = useState("")
   const [challenges, setChallenges] = useState("")
   const [remarks, setRemarks] = useState("")
@@ -74,13 +96,18 @@ export function NewJobReportDialog({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const job = findJobByFn(jobs, fn)
-    if (!job) {
-      setError("Enter the FN of a job assigned to you.")
-      return
-    }
-    if (job.status === "Completed") {
-      setError("This job is already completed.")
+    if (source === "existing") {
+      const job = findJobByFn(jobs, fn)
+      if (!job) {
+        setError("Select an assigned job.")
+        return
+      }
+      if (job.status === "Completed") {
+        setError("This job is already completed.")
+        return
+      }
+    } else if (!fn.trim() || !customer.trim() || !location.trim() || !type.trim()) {
+      setError("Enter the FN, customer, location and installation type for the new job.")
       return
     }
     const items = rows.map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
@@ -106,7 +133,7 @@ export function NewJobReportDialog({
     setError("")
     try {
       const result = await onSave({
-        jobFn: job.fn,
+        jobFn: fn.trim(),
         status,
         installationDate,
         work: work.trim(),
@@ -114,6 +141,15 @@ export function NewJobReportDialog({
         remarks: remarks.trim(),
         items,
         materialsUsed,
+        newJob: source === "new"
+          ? {
+              customer: customer.trim(),
+              phone: phone.trim() || "Not provided",
+              location: location.trim(),
+              type: type.trim(),
+              scheduledDate,
+            }
+          : undefined,
       })
       if (result) {
         setError(result)
@@ -131,22 +167,50 @@ export function NewJobReportDialog({
         <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">FIELD REPORTS</p>
-            <h2 id="new-job-report-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">New job report</h2>
+            <h2 id="new-job-report-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{source === "new" ? "New job report" : "Existing job report"}</h2>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
         <form onSubmit={submit} className="flex max-h-[calc(100dvh-110px)] flex-col">
+          <div className="flex gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
+            <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "existing" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("existing"); setError("") }}>Existing job</button>
+            <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "new" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("new"); setError("") }}>New job</button>
+          </div>
           <div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
+            {source === "existing" ? (
+            <div className="form-grid">
+              <label className="field-label" htmlFor="new-report-fn">
+                <span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span>
+                <select id="new-report-fn" className="field-input" value={fn} required onChange={(event) => { setFn(event.target.value); setError("") }}>
+                  <option value="">Select an assigned job</option>
+                  {openJobs.map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}
+                </select>
+              </label>
+              <label className="field-label" htmlFor="new-report-customer">
+                <span className="field-label-copy"><span>Customer name</span></span>
+                <input id="new-report-customer" className="field-input" value={selectedJob?.customer ?? ""} readOnly placeholder="Filled from the job" />
+              </label>
+            </div>
+            ) : (
+            <>
             <div className="form-grid">
               <label className="field-label" htmlFor="new-report-fn">
                 <span className="field-label-copy"><span>FN</span><span className="field-required" aria-hidden="true">*</span></span>
                 <input id="new-report-fn" className="field-input" value={fn} required placeholder="e.g. 2026-0142" autoComplete="off" onChange={(event) => { setFn(event.target.value); setError("") }} />
               </label>
               <label className="field-label" htmlFor="new-report-customer">
-                <span className="field-label-copy"><span>Customer name</span></span>
-                <input id="new-report-customer" className="field-input" value={selectedJob?.customer ?? ""} readOnly placeholder="Filled from the FN" />
+                <span className="field-label-copy"><span>Customer name</span><span className="field-required" aria-hidden="true">*</span></span>
+                <input id="new-report-customer" className="field-input" value={customer} required placeholder="Full name" onChange={(event) => { setCustomer(event.target.value); setError("") }} />
               </label>
             </div>
+            <div className="form-grid">
+              <Field label="Customer phone" value={phone} onChange={setPhone} />
+              <Field label="Installation type" value={type} onChange={setType} required />
+            </div>
+            <Field label="Installation location" value={location} onChange={setLocation} required />
+            <Field label="Scheduled date" type="date" value={scheduledDate} onChange={setScheduledDate} required />
+            </>
+            )}
             <label className="field-label" htmlFor="new-report-assignee">
               <span className="field-label-copy"><span>Assigned to</span></span>
               <input id="new-report-assignee" className="field-input" value={member ? `${member.name} · ${member.staffId}` : ""} readOnly />

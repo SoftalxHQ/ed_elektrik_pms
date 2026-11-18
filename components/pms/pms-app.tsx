@@ -10,7 +10,7 @@ import { Sidebar, canOpenPage, type PageKey } from "./sidebar"
 import { AccountMenu } from "./account-menu"
 import { Dashboard } from "./dashboard"
 import { InstallerJobReports } from "./installer-job-reports"
-import type { NewJobReportSave } from "./new-job-report-dialog"
+import { NewJobReportDialog, type JobReportSource, type NewJobReportSave } from "./new-job-report-dialog"
 import { InstallerWorkspace } from "./installer-workspace"
 import { JobsView } from "./jobs-view"
 import { ModuleView } from "./module-view"
@@ -70,6 +70,8 @@ export function PmsApp() {
   const [inventoryLaunch, setInventoryLaunch] = useState<"consume" | "return" | null>(null)
   const [reportJobFn, setReportJobFn] = useState("")
   const [reportInitialStatus, setReportInitialStatus] = useState<ReportStatus>("In Progress")
+  const [jobReportOpen, setJobReportOpen] = useState(false)
+  const [jobReportSource, setJobReportSource] = useState<JobReportSource>("existing")
   const [jobs, setJobs] = useState<JobRecord[]>([])
   const [staff, setStaff] = useState<StaffRecord[]>([])
   const [roleAudit, setRoleAudit] = useState<{ id: string; staffName: string; from: string; to: string; changedAt: string }[]>([])
@@ -321,10 +323,25 @@ export function PmsApp() {
   }
 
   async function saveNewJobReport(input: NewJobReportSave) {
-    const job = findJobByFn(visibleJobs, input.jobFn)
-    if (!job) return "Enter the FN of a job assigned to you."
     if (!user) return "Sign in again to submit this report."
     try {
+      let job = findJobByFn(visibleJobs, input.jobFn) ?? findJobByFn(jobs, input.jobFn)
+      if (input.newJob) {
+        job = await api("/jobs", {
+          method: "POST",
+          body: JSON.stringify({
+            fn: input.jobFn,
+            customer: input.newJob.customer,
+            phone: requiredText(input.newJob.phone, "Not provided"),
+            location: requiredText(input.newJob.location, "Not specified"),
+            type: requiredText(input.newJob.type, "Installation"),
+            scheduledDate: input.newJob.scheduledDate || new Date().toISOString().slice(0, 10),
+            staffIds: [user.id],
+            status: "Assigned",
+          }),
+        })
+      }
+      if (!job) return "Select an assigned job, or create a new job first."
       if (job.status === "Completed") return "This job is already completed."
       await api("/inventory/consumptions", {
         method: "POST",
@@ -416,7 +433,7 @@ export function PmsApp() {
     }
   }
 
-  function openWorkReport(jobFn = "", status: ReportStatus = "In Progress") {
+  function openWorkReport(jobFn = "", status: ReportStatus = "In Progress", source: JobReportSource = "existing") {
     const fn = typeof jobFn === "string" ? jobFn : ""
     if (fn) {
       const job = findJobByFn(visibleJobs, fn)
@@ -424,7 +441,8 @@ export function PmsApp() {
     }
     setReportJobFn(fn)
     setReportInitialStatus(typeof status === "string" ? status : "In Progress")
-    setDialogKind("report")
+    setJobReportSource(fn ? "existing" : source)
+    setJobReportOpen(true)
   }
 
   function onGlobalSearch(value: string) {
@@ -540,11 +558,7 @@ export function PmsApp() {
             <InstallerJobReports
               reports={visibleReports}
               jobs={visibleJobs}
-              materials={catalog}
-              movements={activeInstaller ? movements.filter((movement) => movement.staffId === activeInstaller.id) : []}
-              member={activeInstaller}
-              onCreateReport={openWorkReport}
-              onSaveNewReport={saveNewJobReport}
+              onCreateReport={(jobFn, source) => openWorkReport(jobFn, "In Progress", source ?? "existing")}
             />
           ) : activePage === "jobs" ? (
             <JobsView jobs={visibleJobs} staff={isFieldScoped ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={can(user, "jobs.manage")} reports={visibleReports} onCreateReport={can(user, "reports.create") ? openWorkReport : undefined} />
@@ -620,7 +634,21 @@ export function PmsApp() {
         </main>
       </div>
 
-      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} currentStaffId={user.id} initialJobFn={dialogKind === "report" ? reportJobFn : ""} initialReportStatus={reportInitialStatus} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
+      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} currentStaffId={user.id} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
+      {jobReportOpen && (
+        <NewJobReportDialog
+          key={`${jobReportSource}-${reportJobFn}-${reportInitialStatus}`}
+          jobs={isInstallerView ? visibleJobs : jobs}
+          materials={catalog}
+          movements={activeInstaller ? movements.filter((movement) => movement.staffId === activeInstaller.id) : movements}
+          member={activeInstaller}
+          initialJobFn={reportJobFn}
+          initialStatus={reportInitialStatus}
+          initialSource={jobReportSource}
+          onClose={() => setJobReportOpen(false)}
+          onSave={saveNewJobReport}
+        />
+      )}
       {staffDialog !== undefined && (
         <StaffDialog
           member={staffDialog}
