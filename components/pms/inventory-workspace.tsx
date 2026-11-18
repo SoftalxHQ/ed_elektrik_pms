@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Package, Plus, RotateCcw, ShieldAlert, Trash2 } from "lucide-react"
 import { getLocationBalance, getMaterialBalances, staffLocation, WAREHOUSE_LOCATION } from "./inventory-ledger"
 import type { DamageReport, DamageStatus, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
@@ -17,13 +17,15 @@ interface InventoryWorkspaceProps {
   movements: StockMovement[]
   damageReports: DamageReport[]
   onCreateMaterial: () => void
-  onReceive: (input: { materialId: string; quantity: number; notes: string }) => string
-  onIssue: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string
-  onConsume: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string
-  onReturn: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string
-  onSubmitDamage: (input: { staffId: string; fn: string; materialId: string; quantity: number; category: string; explanation: string }) => string
-  onReviewDamage: (id: string, status: Exclude<DamageStatus, "Pending Approval">, quantity: number, reason: string) => string
+  onReceive: (input: { materialId: string; quantity: number; notes: string }) => string | Promise<string>
+  onIssue: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
+  onConsume: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
+  onReturn: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
+  onSubmitDamage: (input: { staffId: string; fn: string; materialId: string; quantity: number; category: string; explanation: string }) => string | Promise<string>
+  onReviewDamage: (id: string, status: Exclude<DamageStatus, "Pending Approval">, quantity: number, reason: string) => string | Promise<string>
   canReviewDamage?: boolean
+  launchDialog?: "consume" | "return" | null
+  onLaunchHandled?: () => void
 }
 
 const pageMeta: Record<InventoryPage, { title: string; eyebrow: string; description: string }> = {
@@ -38,7 +40,7 @@ const formatQuantity = (quantity: number, unit: string) => `${new Intl.NumberFor
 const shortDate = (date: string) => new Date(date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
 export function InventoryWorkspace(props: InventoryWorkspaceProps) {
-  const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true } = props
+  const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true, launchDialog, onLaunchHandled } = props
   const [dialog, setDialog] = useState<DialogKind>(null)
   const [staffFilter, setStaffFilter] = useState("all")
   const [materialFilter, setMaterialFilter] = useState("all")
@@ -56,6 +58,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
   const [approvalValues, setApprovalValues] = useState<Record<string, string>>({})
   const [declineId, setDeclineId] = useState<string | null>(null)
   const [declineReason, setDeclineReason] = useState("")
+  const [saving, setSaving] = useState(false)
   const submittingRef = useRef(false)
 
   const balances = useMemo(() => Object.fromEntries(materials.map((material) => [material.id, getMaterialBalances(movements, material.id)])), [materials, movements])
@@ -81,8 +84,15 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
     setRows([{ materialId: materials.find((material) => material.active)?.id ?? "", quantity: "" }])
   }
 
+  useEffect(() => {
+    if (!launchDialog) return
+    openDialog(launchDialog)
+    onLaunchHandled?.()
+  }, [launchDialog])
+
   function closeDialog() {
     submittingRef.current = false
+    setSaving(false)
     setDialog(null)
     setError("")
   }
@@ -91,32 +101,48 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
     setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row))
   }
 
-  function submitDialog(event: React.FormEvent<HTMLFormElement>) {
+  async function submitDialog(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submittingRef.current) return
     submittingRef.current = true
+    setSaving(true)
     setError("")
-    if (dialog === "receive") {
-      const result = onReceive({ materialId: rows[0]?.materialId ?? "", quantity: Number(rows[0]?.quantity), notes: notes.trim() })
-      if (result) { submittingRef.current = false; return setError(result) }
-    } else if (dialog === "issue" || dialog === "consume" || dialog === "return") {
-      const items = rows.map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
-      if (!items.length || items.some((item) => !item.materialId || !Number.isFinite(item.quantity) || item.quantity <= 0)) { submittingRef.current = false; return setError("Choose a material and enter a quantity greater than zero for every line.") }
-      if (new Set(items.map((item) => item.materialId)).size !== items.length) { submittingRef.current = false; return setError("Use one line per material; combine duplicate material quantities.") }
-      const input = { staffId, fn, notes: notes.trim(), items }
-      const result = dialog === "issue" ? onIssue(input) : dialog === "consume" ? onConsume(input) : onReturn(input)
-      if (result) { submittingRef.current = false; return setError(result) }
-    } else if (dialog === "damage") {
-      const result = onSubmitDamage({ staffId, fn, materialId: rows[0]?.materialId ?? "", quantity: Number(quantity), category, explanation: explanation.trim() })
-      if (result) { submittingRef.current = false; return setError(result) }
+    try {
+      let result = ""
+      if (dialog === "receive") {
+        result = await onReceive({ materialId: rows[0]?.materialId ?? "", quantity: Number(rows[0]?.quantity), notes: notes.trim() })
+      } else if (dialog === "issue" || dialog === "consume" || dialog === "return") {
+        const items = rows.map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
+        if (!items.length || items.some((item) => !item.materialId || !Number.isFinite(item.quantity) || item.quantity <= 0)) {
+          submittingRef.current = false
+          setSaving(false)
+          return setError("Choose a material and enter a quantity greater than zero for every line.")
+        }
+        if (new Set(items.map((item) => item.materialId)).size !== items.length) {
+          submittingRef.current = false
+          setSaving(false)
+          return setError("Use one line per material; combine duplicate material quantities.")
+        }
+        const input = { staffId, fn, notes: notes.trim(), items }
+        result = await (dialog === "issue" ? onIssue(input) : dialog === "consume" ? onConsume(input) : onReturn(input))
+      } else if (dialog === "damage") {
+        result = await onSubmitDamage({ staffId, fn, materialId: rows[0]?.materialId ?? "", quantity: Number(quantity), category, explanation: explanation.trim() })
+      }
+      if (result) {
+        submittingRef.current = false
+        setSaving(false)
+        return setError(result)
+      }
+      closeDialog()
+    } finally {
+      setSaving(false)
     }
-    closeDialog()
   }
 
-  function review(report: DamageReport, status: "Approved" | "Declined") {
+  async function review(report: DamageReport, status: "Approved" | "Declined") {
     if (status === "Declined") {
       if (!declineReason.trim()) return setError("A reason is required to decline this report.")
-      const result = onReviewDamage(report.id, status, 0, declineReason.trim())
+      const result = await onReviewDamage(report.id, status, 0, declineReason.trim())
       if (result) return setError(result)
       setDeclineReason("")
       setDeclineId(null)
@@ -124,7 +150,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       return
     }
     const approved = Number(approvalValues[report.id] ?? report.quantity)
-    const result = onReviewDamage(report.id, status, approved, "Approved by administrator")
+    const result = await onReviewDamage(report.id, status, approved, "Approved by administrator")
     if (result) return setError(result)
     setError("")
   }
@@ -140,7 +166,10 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
         <div className="flex flex-wrap gap-2">
           {page === "materials" && <><button type="button" className="button-secondary" onClick={onCreateMaterial}><Plus size={15} /> Add material</button><button type="button" className="button-primary" onClick={() => openDialog("receive")}><ArrowDownToLine size={15} /> Receive stock</button></>}
           {page === "issuance" && <button type="button" className="button-primary" onClick={() => openDialog("issue")}><ArrowUpFromLine size={15} /> Issue materials</button>}
-          {page === "returns" && <button type="button" className="button-primary" onClick={() => openDialog("return")}><RotateCcw size={15} /> Record return</button>}
+          {page === "returns" && <>
+            <button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={15} /> Record usage</button>
+            <button type="button" className="button-primary" onClick={() => openDialog("return")}><RotateCcw size={15} /> Record return</button>
+          </>}
           {page === "damage" && <button type="button" className="button-primary" onClick={() => openDialog("damage")}><ShieldAlert size={15} /> Report damaged material</button>}
         </div>
       </header>
@@ -177,15 +206,15 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       </section>}
 
       {page === "ledger" && <section className="surface-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><div><h3 className="text-sm font-semibold text-[#202623]">All stock movements</h3><p className="mt-1 text-[11px] text-[#838A85]">Append-only activity for this session</p></div><div className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="ledger-staff-filter">Filter ledger by staff</label><select id="ledger-staff-filter" className="filter-select" value={staffFilter} onChange={(event) => setStaffFilter(event.target.value)}><option value="all">All staff</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select><label className="sr-only" htmlFor="ledger-material-filter">Filter ledger by material</label><select id="ledger-material-filter" className="filter-select" value={materialFilter} onChange={(event) => setMaterialFilter(event.target.value)}><option value="all">All materials</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}</select></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><div><h3 className="text-sm font-semibold text-[#202623]">All stock movements</h3><p className="mt-1 text-[11px] text-[#838A85]">Append-only activity from the stock ledger</p></div><div className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="ledger-staff-filter">Filter ledger by staff</label><select id="ledger-staff-filter" className="filter-select" value={staffFilter} onChange={(event) => setStaffFilter(event.target.value)}><option value="all">All staff</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select><label className="sr-only" htmlFor="ledger-material-filter">Filter ledger by material</label><select id="ledger-material-filter" className="filter-select" value={materialFilter} onChange={(event) => setMaterialFilter(event.target.value)}><option value="all">All materials</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}</select></div></div>
         {filteredMovements.length ? <MovementTable movements={filteredMovements} staff={staff} /> : <Empty title="No stock movements" description="Receive stock, issue materials, submit usage or confirm a return to build the ledger." />}
       </section>}
 
-      {page === "materials" && <div className="flex justify-end"><button type="button" className="button-secondary" onClick={() => setDialog("consume")}><ClipboardCheck size={14} /> Record daily job usage</button><button type="button" className="button-secondary ml-2" onClick={() => openDialog("damage")}><ShieldAlert size={14} /> Report damaged material</button></div>}
+      {page === "materials" && <div className="flex justify-end"><button type="button" className="button-secondary" onClick={() => openDialog("consume")}><ClipboardCheck size={14} /> Record daily job usage</button><button type="button" className="button-secondary ml-2" onClick={() => openDialog("damage")}><ShieldAlert size={14} /> Report damaged material</button></div>}
 
       {(page === "materials" || page === "issuance" || page === "returns" || page === "ledger") && <section className="surface-card p-4 sm:p-5"><h3 className="text-sm font-semibold text-[#202623]">Staff material balances</h3><p className="mt-1 text-[11px] text-[#838A85]">Suspended staff custody remains accounted for until movements reconcile it.</p>{staff.length ? <div className="mt-3 overflow-x-auto"><table className="data-table min-w-[620px]"><thead><tr><th>Staff</th><th>Role</th><th>Materials held</th></tr></thead><tbody>{staff.map((member) => { const held = materials.flatMap((material) => { const amount = getLocationBalance(movements, material.id, staffLocation(member.id)); return amount > 0 ? [`${material.name}: ${formatQuantity(amount, material.unit)}`] : [] }); return <tr key={member.id}><td className="font-medium text-[#252C28]">{member.name}<span className="mt-1 block text-[10px] text-[#838A85]">{member.staffId}</span></td><td>{member.role}</td><td>{held.length ? held.join(" · ") : "No outstanding custody"}</td></tr> })}</tbody></table></div> : <p className="mt-3 text-xs text-[#858C87]">Create staff profiles to assign and track material custody.</p>}</section>}
 
-      {dialog && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">SESSION STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex max-h-[calc(100dvh-110px)] flex-col"><div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
+      {dialog && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex max-h-[calc(100dvh-110px)] flex-col"><div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
         {dialog !== "receive" && <div className="form-grid"><Select label="Staff member" value={staffId} onChange={setStaffId} options={activeStaff.map((member) => [member.id, `${member.name} · ${member.staffId}`])} /><Select label="Related installation FN" value={fn} onChange={setFn} options={jobs.map((job) => [job.fn, `${job.fn} · ${job.customer}`])} /></div>}
         {dialog === "damage" ? <><Select label="Material" value={rows[0]?.materialId ?? ""} onChange={(value) => updateRow(0, "materialId", value)} options={materials.filter((material) => material.active).map((material) => [material.id, `${material.name} (${material.unit})`])} /><div className="form-grid"><Field label="Quantity reported" type="number" min="0.001" step="any" value={quantity} onChange={setQuantity} required /><Select label="Damage category" value={category} onChange={setCategory} options={[["Accidental damage during installation", "Accidental damage during installation"], ["Defective", "Material defective before installation"], ["Transportation", "Damaged during transportation"], ["Handling", "Material damaged during handling"], ["Other", "Other"]]} /></div><TextArea label="Explanation" value={explanation} onChange={setExplanation} required /><div className="form-note"><strong>Pending approval</strong><span> Submitting a report does not change warehouse stock or staff custody. Only an approved quantity is accounted for.</span></div></> : <>
           {rows.map((row, index) => <div key={index} className="form-grid items-end"><Select label={`Material ${index + 1}`} value={row.materialId} onChange={(value) => updateRow(index, "materialId", value)} options={materials.filter((material) => material.active).map((material) => [material.id, `${material.name} (${material.unit}) · warehouse ${formatQuantity(balances[material.id]?.warehouse ?? 0, material.unit)}`])} /><div className="flex items-end gap-2"><Field label="Quantity" type="number" min="0.001" step="any" value={row.quantity} onChange={(value) => updateRow(index, "quantity", value)} required /><button className="icon-button mb-0.5" type="button" aria-label={`Remove material line ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}><Trash2 size={15} /></button></div></div>)}
@@ -197,7 +226,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
         </>}
         {dialog !== "damage" && <TextArea label="Remarks" value={notes} onChange={setNotes} />}
         {error && <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p>}
-      </div><div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6"><button type="button" className="button-quiet" onClick={closeDialog}>Cancel</button><button type="submit" className="button-primary">{dialog === "damage" ? "Submit for approval" : dialog === "issue" ? "Confirm issuance" : dialog === "consume" ? "Submit daily report" : dialog === "return" ? "Confirm return" : "Record stock receipt"}</button></div></form></section></div>}
+      </div><div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6"><button type="button" className="button-quiet" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : dialog === "damage" ? "Submit for approval" : dialog === "issue" ? "Confirm issuance" : dialog === "consume" ? "Submit daily report" : dialog === "return" ? "Confirm return" : "Record stock receipt"}</button></div></form></section></div>}
     </div>
   )
 }
@@ -218,7 +247,7 @@ function PanelTitle({ title, caption }: { title: string; caption: string }) {
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="surface-card p-4 sm:p-5"><p className="text-[11px] font-medium text-[#737A75]">{label}</p><p className="mt-2 text-[24px] font-semibold tracking-tight text-[#171C1B]">{value}</p><p className="mt-1 text-[10px] text-[#858C87]">Calculated from this session&apos;s ledger</p></div>
+  return <div className="surface-card p-4 sm:p-5"><p className="text-[11px] font-medium text-[#737A75]">{label}</p><p className="mt-2 text-[24px] font-semibold tracking-tight text-[#171C1B]">{value}</p><p className="mt-1 text-[10px] text-[#858C87]">Calculated from the stock ledger</p></div>
 }
 
 function Empty({ title, description }: { title: string; description: string }) {

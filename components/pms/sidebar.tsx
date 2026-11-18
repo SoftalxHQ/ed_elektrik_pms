@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   FileBarChart,
   FileSpreadsheet,
+  FileText,
   LayoutDashboard,
   Package,
   Settings2,
@@ -96,10 +97,34 @@ export function Sidebar({
   onCloseMobile,
   pendingDamageCount,
 }: SidebarProps) {
-  const installerPages: PageKey[] = ["overview", "jobs", "damage", "reports", "payments", "notifications", "settings"]
-  const visibleNavigation = navigation
-    .map((group) => ({ ...group, items: group.items.filter((item) => roleMode === "Administrator" || installerPages.includes(item.key)) }))
-    .filter((group) => group.items.length > 0)
+  const visibleNavigation =
+    roleMode === "Administrator"
+      ? navigation
+      : [
+          {
+            label: "Workspace",
+            items: [
+              { key: "overview" as const, label: "Overview", icon: LayoutDashboard },
+              { key: "jobs" as const, label: "Installation jobs", icon: BriefcaseBusiness },
+              { key: "reports" as const, label: "Job reports", icon: FileText },
+            ],
+          },
+          {
+            label: "Operations",
+            items: [
+              { key: "returns" as const, label: "Material returns", icon: Package },
+              { key: "damage" as const, label: "Damage reports", icon: ShieldAlert },
+              { key: "payments" as const, label: "Payments", icon: CircleDollarSign },
+            ],
+          },
+          {
+            label: "System",
+            items: [
+              { key: "notifications" as const, label: "Notifications", icon: Bell },
+              { key: "settings" as const, label: "Settings", icon: Settings2 },
+            ],
+          },
+        ]
   const profileInitials = profileName.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()
 
   return (
@@ -173,8 +198,8 @@ export function Sidebar({
           <div className="sidebar-status mb-3 flex items-start gap-2.5 rounded-md border border-white/10 bg-white/[0.035] p-3">
             <Activity size={15} className="mt-0.5 shrink-0 text-[#A6D5B5]" aria-hidden="true" />
             <div className="sidebar-status-copy min-w-0">
-              <p className="text-[11px] font-medium text-white/80">Role preview</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-white/45">Views are not access controls.</p>
+              <p className="text-[11px] font-medium text-white/80">{profileRole}</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-white/45">Signed in to the operations workspace.</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5 rounded-md px-2 py-2">

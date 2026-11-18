@@ -106,19 +106,13 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
         </div>
       </div>
 
-      <div className="session-notice" role="status">
-        <span className="session-notice-mark"><ActivityIcon /></span>
-        <p><strong>Preview workspace</strong><span> These figures reflect only records created during this open session. No backend is connected.</span></p>
-        <span className="session-pill">SESSION ONLY</span>
-      </div>
-
       <section aria-label="Installation statistics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        <MetricCard label="Installation jobs" value={String(activeJobs.length)} hint="Created in this session" icon={BriefcaseBusiness} onClick={onOpenJobs} />
-        <MetricCard label="Completed jobs" value={String(completed)} hint={`${jobs.length ? Math.round((completed / jobs.length) * 100) : 0}% of session jobs`} icon={ClipboardCheck} tone="green" onClick={onOpenJobs} />
+        <MetricCard label="Installation jobs" value={String(activeJobs.length)} hint="Open and completed jobs" icon={BriefcaseBusiness} onClick={onOpenJobs} />
+        <MetricCard label="Completed jobs" value={String(completed)} hint={`${jobs.length ? Math.round((completed / jobs.length) * 100) : 0}% of all jobs`} icon={ClipboardCheck} tone="green" onClick={onOpenJobs} />
         <MetricCard label="In progress" value={String(inProgress)} hint="Currently on site" icon={Clock3} tone="orange" onClick={onOpenJobs} />
         <MetricCard label="Pending jobs" value={String(pending)} hint={`${awaitingAssignment} assigned`} icon={Clock3} onClick={onOpenJobs} />
-        <MetricCard label="Total installers" value={String(totalStaff)} hint="Created in this session" icon={UsersRound} onClick={() => onOpenPage("staff")} />
-        <MetricCard label="Active installers" value={String(activeStaff)} hint="Current session" icon={UsersRound} onClick={() => onOpenPage("staff")} />
+        <MetricCard label="Total installers" value={String(totalStaff)} hint="Staff directory" icon={UsersRound} onClick={() => onOpenPage("staff")} />
+        <MetricCard label="Active installers" value={String(activeStaff)} hint="Currently active" icon={UsersRound} onClick={() => onOpenPage("staff")} />
       </section>
 
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.65fr)_minmax(310px,0.9fr)]">
@@ -153,11 +147,11 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
         <section className="surface-card">
           <div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
             <h3 className="text-sm font-semibold text-[#202623]">Operational snapshot</h3>
-            <p className="mt-1 text-[11px] text-[#838A85]">Activity across this session</p>
+            <p className="mt-1 text-[11px] text-[#838A85]">Activity across the workspace</p>
           </div>
           <div className="flex flex-col gap-0 px-5 sm:px-6">
-            <SnapshotRow icon={CircleDollarSign} label="Jobs with installer payment" value={`${paid}`} note={`${money.format(amountPaidToStaff)} recorded this session`} onClick={() => onOpenPage("payments")} />
-            <SnapshotRow icon={ArrowDownRight} label="Jobs unpaid to installers" value={`${unpaid}`} note="Session records" onClick={() => onOpenPage("payments")} />
+            <SnapshotRow icon={CircleDollarSign} label="Jobs with installer payment" value={`${paid}`} note={`${money.format(amountPaidToStaff)} recorded`} onClick={() => onOpenPage("payments")} />
+            <SnapshotRow icon={ArrowDownRight} label="Jobs unpaid to installers" value={`${unpaid}`} note="Outstanding installer payments" onClick={() => onOpenPage("payments")} />
             <SnapshotRow icon={Package} label="Materials consumed" value={String(usageCount)} note={usageCount ? "Movement lines recorded" : "No usage recorded"} onClick={() => onOpenPage("ledger")} />
             <SnapshotRow icon={ShieldAlert} label="Damage approvals pending" value={String(pendingDamageCount)} note={`${approvedDamageCount} reports approved`} onClick={() => onOpenPage("damage")} />
           </div>
@@ -196,7 +190,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
       <section className="grid gap-4 2xl:grid-cols-2">
         <div className="surface-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><div><h3 className="text-sm font-semibold text-[#202623]">Recent material issuance</h3><p className="mt-1 text-[11px] text-[#838A85]">Latest transfers from warehouse to staff custody</p></div><button type="button" className="link-button" onClick={() => onOpenPage("issuance")}>All issuance <ArrowUpRight size={14} /></button></div>
-          {recentIssuance.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-5 sm:px-6">{recentIssuance.slice(0, 5).map((movement) => <div key={movement.id} className="flex items-center gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><Package size={15} /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#303733]">{movement.staffName} · {movement.materialName}</p><p className="mt-1 text-[10px] text-[#858C87]">{movement.relatedReference || movement.reference}{movement.fn ? ` · ${movement.fn}` : ""}</p></div><span className="shrink-0 text-xs font-semibold text-[#343B37]">{movement.quantity} {movement.unit}</span></div>)}</div> : <p className="px-5 py-8 text-center text-xs text-[#858C87]">No materials have been issued in this session.</p>}
+          {recentIssuance.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-5 sm:px-6">{recentIssuance.slice(0, 5).map((movement) => <div key={movement.id} className="flex items-center gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><Package size={15} /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#303733]">{movement.staffName} · {movement.materialName}</p><p className="mt-1 text-[10px] text-[#858C87]">{movement.relatedReference || movement.reference}{movement.fn ? ` · ${movement.fn}` : ""}</p></div><span className="shrink-0 text-xs font-semibold text-[#343B37]">{movement.quantity} {movement.unit}</span></div>)}</div> : <p className="px-5 py-8 text-center text-xs text-[#858C87]">No materials have been issued yet.</p>}
         </div>
         <div className="surface-card overflow-hidden">
           <div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><h3 className="text-sm font-semibold text-[#202623]">Material accountability</h3><p className="mt-1 text-[11px] text-[#838A85]">Totals are line counts, not mixed measurement units</p></div>
@@ -222,6 +216,3 @@ function SnapshotRow({ icon: Icon, label, value, note, onClick }: { icon: typeof
   )
 }
 
-function ActivityIcon() {
-  return <span className="block size-2 rounded-full bg-[#F36B38] ring-4 ring-[#F36B38]/10" aria-hidden="true" />
-}

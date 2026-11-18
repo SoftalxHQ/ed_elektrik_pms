@@ -1,3 +1,4 @@
+import { newId } from "@/lib/utils"
 import type { StockMovement } from "./types"
 
 export const WAREHOUSE_LOCATION = "warehouse"
@@ -29,7 +30,7 @@ export function getMaterialBalances(movements: StockMovement[], materialId: stri
 }
 
 export function buildMovement(input: Omit<StockMovement, "id" | "reference" | "createdAt"> & { id?: string; reference?: string; createdAt?: string }): StockMovement {
-  const id = input.id ?? crypto.randomUUID()
+  const id = input.id ?? newId()
   return {
     ...input,
     id,

@@ -5,15 +5,19 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'ED Elektriks PMS | Project Operations',
   description: 'Installation operations, workforce management and material accountability for ED Elektriks.',
-  generator: 'v0.app',
   icons: {
     icon: [
+      { url: '/favicon.ico', sizes: 'any' },
       {
         url: '/icon-light-32x32.png',
+        type: 'image/png',
+        sizes: '32x32',
         media: '(prefers-color-scheme: light)',
       },
       {
         url: '/icon-dark-32x32.png',
+        type: 'image/png',
+        sizes: '32x32',
         media: '(prefers-color-scheme: dark)',
       },
       {

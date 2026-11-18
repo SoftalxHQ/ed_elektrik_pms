@@ -1,18 +1,41 @@
 "use client"
 
 import { Bell, Menu, Search, X } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { CreateRecordDialog, type RecordKind, type RecordSave, type ReportStatus, type SessionRecord } from "./create-record-dialog"
-import { AccountMenu, type WorkspaceRole } from "./account-menu"
+import { AccountMenu } from "./account-menu"
 import { Dashboard } from "./dashboard"
+import { InstallerJobReports } from "./installer-job-reports"
+import type { NewJobReportSave } from "./new-job-report-dialog"
 import { InstallerWorkspace } from "./installer-workspace"
 import { JobsView } from "./jobs-view"
 import { ModuleView } from "./module-view"
 import { InventoryWorkspace } from "./inventory-workspace"
 import { ImportWorkspace } from "./import-workspace"
 import { Sidebar, type PageKey } from "./sidebar"
-import { WAREHOUSE_LOCATION, appendMovement, buildMovement, getLocationBalance, getMaterialBalances, staffLocation } from "./inventory-ledger"
-import type { DamageReport, DamageStatus, MaterialRecord, StaffRecord, JobRecord, JobStatus, StockMovement } from "./types"
+import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
+import type { DamageReport, DamageStatus, MaterialRecord, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
+import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
+import { findJobByFn } from "@/lib/job-fn"
+import { clearToken, getToken, type AuthUser } from "@/lib/auth"
+import { newId } from "@/lib/utils"
+import {
+  mapMaterial,
+  mapPayment,
+  mapReport,
+  mapStaff,
+  materialCodeFrom,
+  requiredText,
+  usagesFromMovements,
+  type ApiDamage,
+  type ApiJob,
+  type ApiMaterial,
+  type ApiMovement,
+  type ApiPayment,
+  type ApiReport,
+  type ApiStaff,
+} from "@/lib/mappers"
 
 const pageLabels: Record<PageKey, string> = {
   overview: "Overview",
@@ -31,30 +54,34 @@ const pageLabels: Record<PageKey, string> = {
 }
 
 export function PmsApp() {
+  const router = useRouter()
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loadError, setLoadError] = useState("")
+  const [bootError, setBootError] = useState("")
   const [activePage, setActivePage] = useState<PageKey>("overview")
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [dialogKind, setDialogKind] = useState<RecordKind | null>(null)
+  const [inventoryLaunch, setInventoryLaunch] = useState<"consume" | "return" | null>(null)
   const [reportJobFn, setReportJobFn] = useState("")
   const [reportInitialStatus, setReportInitialStatus] = useState<ReportStatus>("In Progress")
-  const [workspaceRole, setWorkspaceRole] = useState<WorkspaceRole>("Administrator")
-  const [selectedStaffId, setSelectedStaffId] = useState("")
   const [jobs, setJobs] = useState<JobRecord[]>([])
   const [staff, setStaff] = useState<StaffRecord[]>([])
   const [roleAudit, setRoleAudit] = useState<{ id: string; staffName: string; from: string; to: string; changedAt: string }[]>([])
-  const [materials, setMaterials] = useState<SessionRecord[]>([])
   const [catalog, setCatalog] = useState<MaterialRecord[]>([])
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [damageReports, setDamageReports] = useState<DamageReport[]>([])
-  const [materialUsage, setMaterialUsage] = useState<SessionRecord[]>([])
-  const [damage, setDamage] = useState<SessionRecord[]>([])
   const [payments, setPayments] = useState<SessionRecord[]>([])
   const [reports, setReports] = useState<SessionRecord[]>([])
 
-  const jobCount = useMemo(() => jobs.length, [jobs])
-  const activeInstaller = staff.find((member) => member.id === selectedStaffId && member.status === "Active")
-  const isInstallerView = workspaceRole === "Installation Staff"
+  const isInstallerView = user?.role === "Installation Staff"
+  const activeInstaller = useMemo(() => {
+    if (!user) return undefined
+    return staff.find((member) => member.id === user.id) ?? staffFromUser(user)
+  }, [staff, user])
+
+  const jobCount = jobs.length
   const visibleJobs = useMemo(() => {
     if (!isInstallerView) return jobs
     if (!activeInstaller) return []
@@ -62,181 +89,299 @@ export function PmsApp() {
   }, [activeInstaller, isInstallerView, jobs])
   const visibleReports = useMemo(() => reports.filter((record) => !isInstallerView || Boolean(activeInstaller && (record.staffId === activeInstaller.id || visibleJobs.some((job) => job.fn.toLowerCase() === record.primary.toLowerCase())))), [activeInstaller, isInstallerView, reports, visibleJobs])
   const visiblePayments = useMemo(() => payments.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, payments])
+  const materialUsage = useMemo(() => usagesFromMovements(movements), [movements])
   const visibleMaterialUsage = useMemo(() => materialUsage.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, materialUsage])
-  const visibleDamage = useMemo(() => damage.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, damage, isInstallerView])
+  const materials = useMemo(() => catalog.map((item) => ({ id: item.id, primary: item.name, secondary: item.code || "No code", detail: item.unit, status: item.active ? "Active" : "Inactive", createdAt: item.createdAt })), [catalog])
+
+  const reload = useCallback(async () => {
+    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports] = await Promise.all([
+      tryGet<ApiJob[]>("/jobs", []),
+      tryGet<ApiStaff[]>("/staff", []),
+      tryGet<ApiMaterial[]>("/materials", []),
+      tryGet<ApiMovement[]>("/inventory/movements", []),
+      tryGet<ApiDamage[]>("/damage-reports", []),
+      tryGet<ApiPayment[]>("/payments", []),
+      tryGet<ApiReport[]>("/reports", []),
+    ])
+    const mappedStaff = nextStaff.map((member) => mapStaff(member, nextStaff))
+    setJobs(nextJobs)
+    setStaff(mappedStaff)
+    setCatalog(nextMaterials.map(mapMaterial))
+    setMovements(nextMovements)
+    setDamageReports(nextDamage)
+    setPayments(nextPayments.map(mapPayment))
+    setReports(nextReports.map(mapReport))
+  }, [])
+
+  useEffect(() => {
+    if (!getToken()) {
+      router.replace("/login")
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const me = await api<AuthUser>("/me")
+        if (cancelled) return
+        setUser(me)
+        await reload()
+      } catch (error) {
+        if (cancelled) return
+        if (error instanceof ApiError && error.status === 401) {
+          router.replace("/login")
+          return
+        }
+        setBootError(errorMessage(error))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [reload, router])
 
   function openPage(page: PageKey) {
-    const installerPages: PageKey[] = ["overview", "jobs", "damage", "reports", "payments", "notifications", "settings"]
+    const installerPages: PageKey[] = ["overview", "jobs", "returns", "damage", "reports", "payments", "notifications", "settings"]
     if (isInstallerView && !installerPages.includes(page)) return
     setActivePage(page)
     setSearch("")
   }
 
-  function saveRecord(record: RecordSave) {
+  async function saveRecord(record: RecordSave) {
     switch (record.kind) {
-      case "job":
-        setJobs((current) => [record.value, ...current])
+      case "job": {
+        await api("/jobs", {
+          method: "POST",
+          body: JSON.stringify({
+            fn: record.value.fn,
+            customer: record.value.customer,
+            phone: requiredText(record.value.phone),
+            location: requiredText(record.value.location, "Not specified"),
+            type: requiredText(record.value.type, "Installation"),
+            scheduledDate: record.value.scheduledDate || new Date().toISOString().slice(0, 10),
+            staffIds: record.value.staffIds,
+            paymentAmountKobo: record.value.paymentAmountKobo ?? null,
+            status: record.value.status,
+          }),
+        })
         break
-      case "staff":
-        setStaff((current) => [record.value, ...current])
+      }
+      case "staff": {
+        await api("/staff", {
+          method: "POST",
+          body: JSON.stringify({
+            name: record.value.name,
+            email: record.value.email,
+            phone: requiredText(record.value.phone),
+            address: record.value.address,
+            staffId: record.value.staffId || undefined,
+            role: record.value.role,
+            department: record.value.department,
+            jobTitle: record.value.jobTitle,
+            employmentDate: record.value.employmentDate,
+            password: record.password,
+            status: record.value.status,
+          }),
+        })
         break
-      case "material":
-        setCatalog((current) => [record.value, ...current])
-        setMaterials((current) => [{ id: record.value.id, primary: record.value.name, secondary: record.value.code || "No code", detail: record.value.unit, status: "Active", createdAt: record.value.createdAt }, ...current])
+      }
+      case "material": {
+        await api("/materials", {
+          method: "POST",
+          body: JSON.stringify({
+            name: record.value.name,
+            code: materialCodeFrom(record.value.name, record.value.code),
+            category: record.value.category,
+            unit: record.value.unit,
+            description: record.value.description,
+            reorderThreshold: record.value.reorderThreshold,
+            active: true,
+          }),
+        })
         break
-      case "usage":
-        setMaterialUsage((current) => [{ ...record.value, staffId: isInstallerView ? activeInstaller?.id : record.value.staffId }, ...current])
-        break
-      case "damage":
-        setDamage((current) => [{ ...record.value, staffId: isInstallerView ? activeInstaller?.id : record.value.staffId }, ...current])
-        break
+      }
       case "payment": {
         const job = jobs.find((entry) => entry.fn.toLowerCase() === record.value.primary.toLowerCase())
-        const expectedKobo = job?.paymentAmountKobo
-        const paidSoFarKobo = payments
-          .filter((payment) => payment.primary.toLowerCase() === record.value.primary.toLowerCase())
-          .reduce((sum, payment) => sum + (payment.amountKobo ?? 0), 0)
-        const newTotalKobo = paidSoFarKobo + (record.value.amountKobo ?? 0)
-        if (job && typeof expectedKobo === "number" && expectedKobo > 0) {
-          const paymentStatus = newTotalKobo >= expectedKobo ? "Paid" : newTotalKobo > 0 ? "Partially Paid" : "Unpaid"
-          setJobs((currentJobs) => currentJobs.map((entry) => entry.id === job.id ? { ...entry, paymentStatus, updatedAt: new Date().toISOString() } : entry))
-        }
-        setPayments((current) => [record.value, ...current])
+        if (!job || !record.value.staffId) throw new Error("Select an existing job and installer.")
+        await api("/payments", {
+          method: "POST",
+          body: JSON.stringify({
+            jobId: job.id,
+            staffId: record.value.staffId,
+            amountKobo: record.value.amountKobo,
+            paymentDate: record.value.paymentDate,
+            paymentSource: requiredText(record.value.paymentSource ?? "", "Not specified"),
+            reference: record.value.reference || undefined,
+          }),
+        })
         break
       }
       case "report": {
         const job = jobs.find((entry) => entry.fn.toLowerCase() === record.value.primary.toLowerCase())
-        const report = { ...record.value, staffId: isInstallerView ? activeInstaller?.id : record.value.staffId || job?.staffIds?.[0] }
-        setReports((current) => [report, ...current])
-        if (job && record.value.status === "Completed") {
-          setJobs((current) => current.map((entry) => entry.id === job.id ? { ...entry, status: "Completed", completionDate: record.value.secondary, updatedAt: new Date().toISOString() } : entry))
-        } else if (job && record.value.status === "In Progress" && !["Completed", "Cancelled"].includes(job.status)) {
-          setJobs((current) => current.map((entry) => entry.id === job.id ? { ...entry, status: "In Progress", updatedAt: new Date().toISOString() } : entry))
-        }
+        if (!job) throw new Error("Select an existing installation FN.")
+        await api("/reports", {
+          method: "POST",
+          body: JSON.stringify({
+            jobId: job.id,
+            staffId: record.value.staffId || (isInstallerView ? user?.id : job.staffIds?.[0]),
+            status: record.value.status,
+            installationDate: record.value.installationDate,
+            materialsUsed: record.value.materialsUsed,
+            challenges: record.value.challenges,
+            remarks: [record.value.detail, record.value.remarks].filter(Boolean).join("\n"),
+          }),
+        })
         break
       }
+      default:
+        throw new Error("This form is no longer used. Record usage and damage from inventory.")
     }
+    await reload()
     setDialogKind(null)
   }
 
-  function updateJobStatus(id: string, status: JobStatus) {
-    setJobs((current) => current.map((job) => job.id === id ? { ...job, status } : job))
+  async function updateJobStatus(id: string, status: JobStatus) {
+    try {
+      await api(`/jobs/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) })
+      await reload()
+    } catch (error) {
+      setLoadError(errorMessage(error))
+    }
   }
 
-  function updateStaffStatus(id: string, status: StaffRecord["status"]) {
-    setStaff((current) => current.map((member) => member.id === id ? { ...member, status } : member))
+  async function updateStaffStatus(id: string, status: StaffRecord["status"]) {
+    try {
+      await api(`/staff/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) })
+      await reload()
+    } catch (error) {
+      setLoadError(errorMessage(error))
+    }
   }
 
-  function updateStaffRole(id: string, role: StaffRecord["role"]) {
+  async function updateStaffRole(id: string, role: StaffRecord["role"]) {
     const member = staff.find((entry) => entry.id === id)
     if (!member || member.role === role) return
-    setStaff((current) => current.map((entry) => entry.id === id ? { ...entry, role } : entry))
-    setRoleAudit((current) => [{ id: crypto.randomUUID(), staffName: member.name, from: member.role, to: role, changedAt: new Date().toISOString() }, ...current])
-  }
-
-  function commitMovementBatch(inputs: Omit<StockMovement, "id" | "reference" | "createdAt">[]) {
-    let nextMovements = movements
-    for (const input of inputs) {
-      const result = appendMovement(nextMovements, buildMovement(input))
-      if (result.error) return result.error
-      nextMovements = result.movements
+    try {
+      await api(`/staff/${id}/role`, { method: "PATCH", body: JSON.stringify({ role }) })
+      setRoleAudit((current) => [{ id: newId(), staffName: member.name, from: member.role, to: role, changedAt: new Date().toISOString() }, ...current])
+      await reload()
+    } catch (error) {
+      setLoadError(errorMessage(error))
     }
-    setMovements(nextMovements)
-    return ""
   }
 
-  function receiveStock(input: { materialId: string; quantity: number; notes: string }) {
-    const material = catalog.find((entry) => entry.id === input.materialId)
-    if (!material || !Number.isFinite(input.quantity) || input.quantity <= 0) return "Choose a material and enter a positive quantity."
-    return commitMovementBatch([{ materialId: material.id, materialName: material.name, unit: material.unit, quantity: input.quantity, type: "Stock Received", source: "external", destination: WAREHOUSE_LOCATION, recordedBy: "ED Admin", notes: input.notes }])
-  }
-
-  function issueMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
-    const member = staff.find((entry) => entry.id === input.staffId && entry.status === "Active")
-    if (!member) return "Choose an active staff member."
-    if (input.fn && !jobs.some((job) => job.fn.toLowerCase() === input.fn.toLowerCase())) return "Select an existing installation FN or leave it unassigned."
-    const pickupReference = `PUP-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
-    const items = input.items.map((line) => {
-      const material = catalog.find((entry) => entry.id === line.materialId)
-      return material ? { materialId: material.id, materialName: material.name, unit: material.unit, quantity: line.quantity, type: "Issued to Staff" as const, source: WAREHOUSE_LOCATION, destination: staffLocation(member.id), staffId: member.id, staffName: member.name, fn: input.fn || undefined, relatedReference: pickupReference, recordedBy: "ED Admin", notes: input.notes } : null
-    })
-    if (items.some((item) => !item)) return "One or more selected materials no longer exist."
-    return commitMovementBatch(items as Omit<StockMovement, "id" | "reference" | "createdAt">[])
-  }
-
-  function consumeMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
-    const member = staff.find((entry) => entry.id === input.staffId && entry.status === "Active")
-    if (!member) return "Choose an active staff member."
-    const job = jobs.find((entry) => entry.fn.toLowerCase() === input.fn.toLowerCase())
-    if (!job) return "Select an existing installation FN."
-    const usageReference = `USG-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
-    const items = input.items.map((line) => {
-      const material = catalog.find((entry) => entry.id === line.materialId)
-      return material ? { materialId: material.id, materialName: material.name, unit: material.unit, quantity: line.quantity, type: "Consumed on Installation" as const, source: staffLocation(member.id), destination: "installation", staffId: member.id, staffName: member.name, fn: job.fn, relatedReference: usageReference, recordedBy: member.name, notes: input.notes } : null
-    })
-    if (items.some((item) => !item)) return "One or more selected materials no longer exist."
-    const result = commitMovementBatch(items as Omit<StockMovement, "id" | "reference" | "createdAt">[])
-    if (result) return result
-    const createdAt = new Date().toISOString()
-    setMaterialUsage((current) => [...input.items.map((line) => {
-      const material = catalog.find((entry) => entry.id === line.materialId)
-      return { id: `${usageReference}-${line.materialId}`, primary: job.fn, secondary: material?.name ?? "Material", detail: `${line.quantity} ${material?.unit ?? "units"}`, status: "Recorded", staffId: member.id, staffName: member.name, createdAt }
-    }), ...current])
-    return ""
-  }
-
-  function returnMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
-    const member = staff.find((entry) => entry.id === input.staffId)
-    if (!member) return "Choose a staff member."
-    if (input.fn && !jobs.some((job) => job.fn.toLowerCase() === input.fn.toLowerCase())) return "Select an existing installation FN or leave it unassigned."
-    const returnReference = `RET-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
-    const items = input.items.map((line) => {
-      const material = catalog.find((entry) => entry.id === line.materialId)
-      return material ? { materialId: material.id, materialName: material.name, unit: material.unit, quantity: line.quantity, type: "Returned to Warehouse" as const, source: staffLocation(member.id), destination: WAREHOUSE_LOCATION, staffId: member.id, staffName: member.name, fn: input.fn || undefined, relatedReference: returnReference, recordedBy: "ED Admin", notes: input.notes } : null
-    })
-    if (items.some((item) => !item)) return "One or more selected materials no longer exist."
-    return commitMovementBatch(items as Omit<StockMovement, "id" | "reference" | "createdAt">[])
-  }
-
-  function submitDamageReport(input: { staffId: string; fn: string; materialId: string; quantity: number; category: string; explanation: string }) {
-    const member = staff.find((entry) => entry.id === input.staffId)
-    const material = catalog.find((entry) => entry.id === input.materialId)
-    const job = jobs.find((entry) => entry.fn.toLowerCase() === input.fn.toLowerCase())
-    if (!member || !material || !job) return "Choose a staff member, material and existing installation FN."
-    if (!Number.isFinite(input.quantity) || input.quantity <= 0) return "Enter a quantity greater than zero."
-    const available = movements.reduce((balance, movement) => {
-      if (movement.materialId !== material.id) return balance
-      if (movement.destination === staffLocation(member.id)) return balance + movement.quantity
-      if (movement.source === staffLocation(member.id)) return balance - movement.quantity
-      return balance
-    }, 0)
-    if (input.quantity > available) return `Only ${available} ${material.unit} are currently in this staff member's custody.`
-    const id = crypto.randomUUID()
-    const report: DamageReport = { id, reference: `DMG-${new Date().getFullYear()}-${id.slice(0, 8).toUpperCase()}`, staffId: member.id, staffName: member.name, materialId: material.id, materialName: material.name, unit: material.unit, quantity: input.quantity, fn: job.fn, category: input.category, explanation: input.explanation, status: "Pending Approval", createdAt: new Date().toISOString() }
-    setDamageReports((current) => [report, ...current])
-    return ""
-  }
-
-  function reviewDamageReport(id: string, status: Exclude<DamageStatus, "Pending Approval">, quantity: number, reason: string) {
-    const report = damageReports.find((entry) => entry.id === id)
-    if (!report || report.status !== "Pending Approval") return "This damage report has already been reviewed."
-    if (status === "Declined") {
-      if (!reason.trim()) return "A reason is required to decline a report."
-      setDamageReports((current) => current.map((entry) => entry.id === id && entry.status === "Pending Approval" ? { ...entry, status, reviewReason: reason.trim(), reviewedBy: "ED Admin", reviewedAt: new Date().toISOString() } : entry))
+  async function receiveStock(input: { materialId: string; quantity: number; notes: string }) {
+    try {
+      await api("/inventory/receipts", { method: "POST", body: JSON.stringify(input) })
+      await reload()
       return ""
+    } catch (error) {
+      return errorMessage(error)
     }
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > report.quantity) return "Approved quantity must be positive and cannot exceed the reported quantity."
-    const available = movements.reduce((balance, movement) => {
-      if (movement.materialId !== report.materialId) return balance
-      if (movement.destination === staffLocation(report.staffId)) return balance + movement.quantity
-      if (movement.source === staffLocation(report.staffId)) return balance - movement.quantity
-      return balance
-    }, 0)
-    if (quantity > available) return "The approved quantity exceeds the staff member's outstanding custody balance."
-    const result = commitMovementBatch([{ materialId: report.materialId, materialName: report.materialName, unit: report.unit, quantity, type: "Damaged and Approved", source: staffLocation(report.staffId), destination: "loss", staffId: report.staffId, staffName: report.staffName, fn: report.fn, relatedReference: report.reference, recordedBy: "ED Admin", notes: reason }])
-    if (result) return result
-    setDamageReports((current) => current.map((entry) => entry.id === id && entry.status === "Pending Approval" ? { ...entry, status, approvedQuantity: quantity, reviewReason: reason, reviewedBy: "ED Admin", reviewedAt: new Date().toISOString() } : entry))
-    return ""
+  }
+
+  async function issueMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
+    try {
+      await api("/inventory/issuances", { method: "POST", body: JSON.stringify(input) })
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
+  async function saveNewJobReport(input: NewJobReportSave) {
+    const job = findJobByFn(visibleJobs, input.jobFn)
+    if (!job) return "Enter the FN of a job assigned to you."
+    if (!user) return "Sign in again to submit this report."
+    try {
+      await api("/inventory/consumptions", {
+        method: "POST",
+        body: JSON.stringify({
+          staffId: user.id,
+          fn: job.fn,
+          notes: input.work,
+          items: input.items,
+        }),
+      })
+      await api("/reports", {
+        method: "POST",
+        body: JSON.stringify({
+          jobId: job.id,
+          staffId: user.id,
+          status: input.status,
+          installationDate: input.installationDate,
+          materialsUsed: input.materialsUsed,
+          challenges: input.challenges,
+          remarks: [input.work, input.remarks].filter(Boolean).join("\n"),
+        }),
+      })
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
+  async function consumeMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
+    try {
+      await api("/inventory/consumptions", {
+        method: "POST",
+        body: JSON.stringify({
+          ...input,
+          staffId: isInstallerView ? user?.id : input.staffId,
+        }),
+      })
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
+  async function returnMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
+    try {
+      await api("/inventory/returns", {
+        method: "POST",
+        body: JSON.stringify({
+          ...input,
+          staffId: isInstallerView ? user?.id : input.staffId,
+        }),
+      })
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
+  async function submitDamageReport(input: { staffId: string; fn: string; materialId: string; quantity: number; category: string; explanation: string }) {
+    try {
+      await api("/damage-reports", {
+        method: "POST",
+        body: JSON.stringify({
+          ...input,
+          staffId: isInstallerView ? user?.id : input.staffId,
+        }),
+      })
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
+  async function reviewDamageReport(id: string, status: Exclude<DamageStatus, "Pending Approval">, quantity: number, reason: string) {
+    try {
+      if (status === "Declined") {
+        await api(`/damage-reports/${id}/decline`, { method: "POST", body: JSON.stringify({ reason }) })
+      } else {
+        await api(`/damage-reports/${id}/approve`, { method: "POST", body: JSON.stringify({ quantity, reason }) })
+      }
+      await reload()
+      return ""
+    } catch (error) {
+      return errorMessage(error)
+    }
   }
 
   function openWorkReport(jobFn = "", status: ReportStatus = "In Progress") {
@@ -250,27 +395,47 @@ export function PmsApp() {
     if (value && activePage !== "jobs") setActivePage("jobs")
   }
 
+  function openConsume() {
+    setActivePage("returns")
+    setInventoryLaunch("consume")
+  }
+
+  if (!user) {
+    if (bootError) {
+      return (
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#FBFAF7] px-6 text-center">
+          <p className="max-w-sm text-sm text-[#A44323]">{bootError}</p>
+          <p className="max-w-sm text-[11px] text-[#737A75]">On a phone, open this computer&apos;s Wi-Fi address (not localhost) while the API is running.</p>
+          <button type="button" className="button-primary" onClick={() => { clearToken(); router.replace("/login") }}>Sign in</button>
+        </div>
+      )
+    }
+    return <div className="flex min-h-dvh items-center justify-center bg-[#FBFAF7] text-sm text-[#737A75]">Loading workspace…</div>
+  }
+
+  const workspaceRole = isInstallerView ? "Installation Staff" : "Administrator"
+
   return (
     <div className="pms-app">
       <Sidebar
         activePage={activePage}
         roleMode={workspaceRole}
-        profileName={isInstallerView ? activeInstaller?.name ?? "Installer preview" : "ED Admin"}
-        profileRole={isInstallerView ? "Installation Staff · preview" : "Administrator · preview"}
+        profileName={user.name}
+        profileRole={user.role}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
         onNavigate={openPage}
         onToggle={() => setSidebarCollapsed((current) => !current)}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        pendingDamageCount={isInstallerView ? damageReports.filter((entry) => entry.status === "Pending Approval" && entry.staffId === activeInstaller?.id).length : damageReports.filter((entry) => entry.status === "Pending Approval").length + damage.filter((entry) => entry.status === "Pending Approval").length}
+        pendingDamageCount={isInstallerView ? damageReports.filter((entry) => entry.status === "Pending Approval" && entry.staffId === user.id).length : damageReports.filter((entry) => entry.status === "Pending Approval").length}
       />
       <div className={`app-main ${sidebarCollapsed ? "app-main-collapsed" : ""}`}>
         <header className="topbar">
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" aria-label="Open navigation" className="icon-button topbar-nav-toggle lg:hidden" onClick={() => setMobileMenuOpen(true)}><Menu size={19} /></button>
             <div className="min-w-0">
-              <p className="hidden items-center gap-2 text-[10px] font-medium tracking-wide text-[#8B918D] sm:flex"><span>ED ELEKTRIKS PMS</span><span className="text-[#C2C5C1]">/</span><span className="truncate text-[#5D655F]">{pageLabels[activePage]}</span></p>
-              <p className="truncate text-sm font-semibold text-[#252C28] sm:hidden">{pageLabels[activePage]}</p>
+              <p className="hidden items-center gap-2 text-[10px] font-medium tracking-wide text-[#8B918D] sm:flex"><span>ED ELEKTRIKS PMS</span><span className="text-[#C2C5C1]">/</span><span className="truncate text-[#5D655F]">{isInstallerView && activePage === "reports" ? "Job reports" : pageLabels[activePage]}</span></p>
+              <p className="truncate text-sm font-semibold text-[#252C28] sm:hidden">{isInstallerView && activePage === "reports" ? "Job reports" : pageLabels[activePage]}</p>
             </div>
           </div>
           <div className="topbar-actions">
@@ -279,15 +444,15 @@ export function PmsApp() {
               <span className="sr-only">Search installation jobs</span>
               <input value={search} onChange={(event) => onGlobalSearch(event.target.value)} placeholder="Search by FN or customer" aria-label="Search jobs by FN or customer" />
               {search && <button type="button" className="search-clear" onClick={() => setSearch("")} aria-label="Clear search"><X size={13} /></button>}
-
             </label>
             <button type="button" onClick={() => openPage("notifications")} className="icon-button topbar-icon" aria-label="Open notifications"><Bell size={17} strokeWidth={1.8} /></button>
             <span className="topbar-divider" aria-hidden="true" />
-            <AccountMenu role={workspaceRole} staff={staff} selectedStaffId={selectedStaffId} onRoleChange={(role) => { setWorkspaceRole(role); setActivePage("overview"); setSearch("") }} onStaffChange={setSelectedStaffId} onSettings={() => openPage("settings")} />
+            <AccountMenu name={user.name} role={user.role as StaffRole} email={user.email} onSettings={() => openPage("settings")} />
           </div>
         </header>
 
         <main className="page-content">
+          {loadError && <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2 text-xs text-[#A44323]">{loadError}</p>}
           {activePage === "overview" && isInstallerView ? (
             <InstallerWorkspace
               member={activeInstaller}
@@ -297,9 +462,10 @@ export function PmsApp() {
               movements={activeInstaller ? movements.filter((movement) => movement.staffId === activeInstaller.id) : []}
               pendingDamageCount={activeInstaller ? damageReports.filter((report) => report.status === "Pending Approval" && report.staffId === activeInstaller.id).length : 0}
               onOpenJobs={() => openPage("jobs")}
+              onOpenReports={() => openPage("reports")}
               onOpenPayments={() => openPage("payments")}
               onCreateReport={openWorkReport}
-              onCreateUsage={() => setDialogKind("usage")}
+              onCreateUsage={openConsume}
               onCreateDamage={() => openPage("damage")}
             />
           ) : activePage === "overview" ? (
@@ -321,6 +487,16 @@ export function PmsApp() {
               onOpenJobs={() => openPage("jobs")}
               onOpenPage={openPage}
             />
+          ) : activePage === "reports" && isInstallerView ? (
+            <InstallerJobReports
+              reports={visibleReports}
+              jobs={visibleJobs}
+              materials={catalog}
+              movements={activeInstaller ? movements.filter((movement) => movement.staffId === activeInstaller.id) : []}
+              member={activeInstaller}
+              onCreateReport={openWorkReport}
+              onSaveNewReport={saveNewJobReport}
+            />
           ) : activePage === "jobs" ? (
             <JobsView jobs={visibleJobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={!isInstallerView} reports={visibleReports} onCreateReport={openWorkReport} />
           ) : activePage === "imports" ? (
@@ -334,6 +510,8 @@ export function PmsApp() {
               movements={isInstallerView ? movements.filter((movement) => movement.staffId === activeInstaller?.id) : movements}
               damageReports={isInstallerView ? damageReports.filter((report) => report.staffId === activeInstaller?.id) : damageReports}
               canReviewDamage={!isInstallerView}
+              launchDialog={inventoryLaunch}
+              onLaunchHandled={() => setInventoryLaunch(null)}
               onCreateMaterial={() => setDialogKind("material")}
               onReceive={receiveStock}
               onIssue={issueMaterials}
@@ -352,22 +530,39 @@ export function PmsApp() {
               movements={movements.filter((movement) => !isInstallerView || Boolean(activeInstaller && movement.staffId === activeInstaller.id))}
               damageReports={damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id))}
               materialUsage={visibleMaterialUsage}
-              damage={visibleDamage}
+              damage={[]}
               payments={visiblePayments}
               reports={visibleReports}
               onCreate={setDialogKind}
-              canCreate={!isInstallerView}
+              canCreate={!isInstallerView || activePage === "reports"}
               onUpdateStaff={updateStaffStatus}
               onChangeRole={updateStaffRole}
-              onReviewDamage={(id, status, reason) => setDamage((current) => current.map((entry) => entry.id === id ? { ...entry, status, detail: status === "Declined" ? `${entry.detail} · Reason: ${reason}` : entry.detail } : entry))}
+              onReviewDamage={() => undefined}
             />
           )}
-          {!isInstallerView && activePage === "staff" && <section className="surface-card p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#202623]">Recent role changes</h3><p className="mt-1 text-[11px] text-[#838A85]">A session-only audit trail of permission-role updates</p></div><span className="status-badge">{roleAudit.length} changes</span></div>{roleAudit.length ? <div className="mt-3 flex flex-col divide-y divide-[#F0F0EB]">{roleAudit.slice(0, 6).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11px]"><span className="font-medium text-[#303733]">{entry.staffName}</span><span className="text-[#737A75]">{entry.from} → {entry.to}</span><time className="text-[#8A908C]">{new Date(entry.changedAt).toLocaleString("en-GB")}</time></div>)}</div> : <p className="mt-3 text-[11px] text-[#858C87]">Role changes will be listed here. A persistent audit log requires a database connection.</p>}</section>}
-          <footer className="page-footer"><span>ED Elektriks PMS</span><span>Session preview · {jobCount} {jobCount === 1 ? "job" : "jobs"}</span></footer>
+          {!isInstallerView && activePage === "staff" && <section className="surface-card p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#202623]">Recent role changes</h3><p className="mt-1 text-[11px] text-[#838A85]">Role updates recorded during this session</p></div><span className="status-badge">{roleAudit.length} changes</span></div>{roleAudit.length ? <div className="mt-3 flex flex-col divide-y divide-[#F0F0EB]">{roleAudit.slice(0, 6).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11px]"><span className="font-medium text-[#303733]">{entry.staffName}</span><span className="text-[#737A75]">{entry.from} → {entry.to}</span><time className="text-[#8A908C]">{new Date(entry.changedAt).toLocaleString("en-GB")}</time></div>)}</div> : <p className="mt-3 text-[11px] text-[#858C87]">Role changes made in this workspace will be listed here.</p>}</section>}
+          <footer className="page-footer"><span>ED Elektriks PMS</span><span>{user.role} · {jobCount} {jobCount === 1 ? "job" : "jobs"}</span></footer>
         </main>
       </div>
 
-      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} currentStaffId={activeInstaller?.id} initialJobFn={dialogKind === "report" ? reportJobFn : ""} initialReportStatus={reportInitialStatus} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
+      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} currentStaffId={user.id} initialJobFn={dialogKind === "report" ? reportJobFn : ""} initialReportStatus={reportInitialStatus} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
     </div>
   )
+}
+
+function staffFromUser(user: AuthUser): StaffRecord {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: "-",
+    staffId: user.staffCode,
+    role: user.role as StaffRole,
+    department: "",
+    jobTitle: user.role,
+    employmentDate: "",
+    supervisor: "",
+    status: user.status as StaffRecord["status"],
+    createdAt: new Date().toISOString(),
+  }
 }

@@ -81,14 +81,14 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
           <select id="staff-filter" value={staffFilter} onChange={(event) => setStaffFilter(event.target.value)} className="filter-select"><option>All staff</option><option value="">Unassigned</option>{staff.map((name) => <option key={name}>{name}</option>)}</select>
           <label className="sr-only" htmlFor="payment-status-filter">Filter by payment status</label>
           <select id="payment-status-filter" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)} className="filter-select"><option>All payments</option><option>Not recorded</option><option>Unpaid</option><option>Partially Paid</option><option>Paid</option></select>
-          <span className="ml-1 hidden items-center gap-1.5 text-[11px] text-[#8A908C] md:inline-flex"><SlidersHorizontal size={13} /> Filters apply to session records</span>
+          <span className="ml-1 hidden items-center gap-1.5 text-[11px] text-[#8A908C] md:inline-flex"><SlidersHorizontal size={13} /> Filters apply to listed jobs</span>
         </div>
         <button type="button" onClick={() => setSortNewest((value) => !value)} className="button-secondary h-9"><ArrowDownWideNarrow size={14} /> {sortNewest ? "Newest first" : "Oldest first"}</button>
       </div>
 
       <section className="surface-card overflow-hidden" aria-label="Installation job records">
         <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
-          <div><h3 className="text-sm font-semibold text-[#202623]">All jobs</h3><p className="mt-1 text-[11px] text-[#838A85]">{filtered.length} {filtered.length === 1 ? "record" : "records"} in this session</p></div>
+          <div><h3 className="text-sm font-semibold text-[#202623]">All jobs</h3><p className="mt-1 text-[11px] text-[#838A85]">{filtered.length} {filtered.length === 1 ? "record" : "records"}</p></div>
           <span className="hidden items-center gap-1.5 text-[11px] text-[#8A908C] sm:inline-flex"><Search size={13} /> Search by FN or customer</span>
         </div>
         {filtered.length ? <div className="overflow-x-auto">
@@ -105,7 +105,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
           </table>
         </div> : <div className="flex flex-col items-center px-5 py-14 text-center">
           <span className="flex size-11 items-center justify-center rounded-full border border-[#EAEAE3] bg-[#FBFAF7] text-[#858C87]"><BriefcaseBusiness size={19} /></span>
-          <p className="mt-3 text-xs font-semibold text-[#343B37]">{jobs.length ? "No jobs match these filters" : "No jobs in this session"}</p>
+          <p className="mt-3 text-xs font-semibold text-[#343B37]">{jobs.length ? "No jobs match these filters" : "No jobs yet"}</p>
           <p className="mt-1 max-w-[320px] text-[11px] leading-relaxed text-[#858C87]">{jobs.length ? "Adjust the search or filters to see your records." : "Add a job to start tracking customer details, installer assignments and completion status."}</p>
           {canManage && !jobs.length && <button type="button" onClick={onCreate} className="button-secondary mt-4"><Plus size={14} /> Create installation job</button>}
         </div>}
@@ -118,12 +118,12 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><DetailValue label="Customer phone" value={selectedJob.phone || "Not provided"} /><DetailValue label="Installation type" value={selectedJob.type || "Not provided"} /><DetailValue label="Location" value={selectedJob.location || "Not provided"} /><DetailValue label="Scheduled date" value={selectedJob.scheduledDate || "Not scheduled"} /><DetailValue label="Job status" value={selectedJob.status} /><DetailValue label="Payment status" value={selectedJob.paymentStatus} /></div>
             {!canManage && onCreateReport && <button type="button" className="button-primary mt-4" onClick={() => { setSelectedJobId(null); onCreateReport(selectedJob.fn, "Completed") }}>Report job completion</button>}
             <div className="mt-6"><div className="flex items-center justify-between gap-3"><div><h3 className="text-xs font-semibold text-[#303733]">Daily report history</h3><p className="mt-1 text-[10px] text-[#838A85]">Each visit remains a separate entry against this FN.</p></div><span className="status-badge">{selectedJobReports.length} {selectedJobReports.length === 1 ? "report" : "reports"}</span></div>
-              {selectedJobReports.length ? <div className="mt-3 flex flex-col gap-2">{selectedJobReports.map((report) => <article key={report.id} className="rounded-md border border-[#E9E9E3] bg-white p-3.5 sm:p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-semibold text-[#303733]">{report.reference || "Installation report"} · {report.staffName || "Assigned installer"}</p><p className="mt-1 text-[10px] text-[#838A85]">{report.secondary} · Installation {report.installationDate || "date not recorded"}</p></div><span className="status-badge" data-status={report.status}>{report.status}</span></div><p className="mt-3 whitespace-pre-wrap text-[11px] leading-relaxed text-[#59615B]">{report.detail}</p>{report.materialsUsed && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Materials:</strong> {report.materialsUsed}</p>}{report.challenges && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Challenges:</strong> {report.challenges}</p>}{report.remarks && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Remarks:</strong> {report.remarks}</p>}</article>)}</div> : <div className="mt-3 rounded-md border border-dashed border-[#E5E5DF] bg-[#FBFAF7] px-4 py-7 text-center text-[11px] text-[#858C87]">No daily reports have been added to this job in this session.</div>}
+              {selectedJobReports.length ? <div className="mt-3 flex flex-col gap-2">{selectedJobReports.map((report) => <article key={report.id} className="rounded-md border border-[#E9E9E3] bg-white p-3.5 sm:p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-semibold text-[#303733]">{report.reference || "Installation report"} · {report.staffName || "Assigned installer"}</p><p className="mt-1 text-[10px] text-[#838A85]">{report.secondary} · Installation {report.installationDate || "date not recorded"}</p></div><span className="status-badge" data-status={report.status}>{report.status}</span></div><p className="mt-3 whitespace-pre-wrap text-[11px] leading-relaxed text-[#59615B]">{report.detail}</p>{report.materialsUsed && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Materials:</strong> {report.materialsUsed}</p>}{report.challenges && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Challenges:</strong> {report.challenges}</p>}{report.remarks && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Remarks:</strong> {report.remarks}</p>}</article>)}</div> : <div className="mt-3 rounded-md border border-dashed border-[#E5E5DF] bg-[#FBFAF7] px-4 py-7 text-center text-[11px] text-[#858C87]">No daily reports have been added to this job yet.</div>}
             </div>
           </div>
         </section>
       </div>}
-      <p className="text-[11px] text-[#878E89]">Job status and payment status are tracked independently. Records in this preview are not saved after the session ends.</p>
+      <p className="text-[11px] text-[#878E89]">Job status and payment status are tracked independently.</p>
     </div>
   )
 }

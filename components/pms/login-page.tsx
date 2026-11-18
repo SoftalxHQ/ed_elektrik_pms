@@ -1,8 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, FileText, LockKeyhole, Mail, Package, ShieldCheck } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+import { ArrowRight, Eye, EyeOff, FileText, LockKeyhole, Mail, Package, ShieldCheck } from "lucide-react"
+import { api, errorMessage } from "@/lib/api"
+import { getToken, setToken, type AuthUser } from "@/lib/auth"
 
 const capabilities = [
   { icon: FileText, title: "Installation tracking", detail: "Keep job updates and site reports together." },
@@ -11,12 +14,38 @@ const capabilities = [
 ]
 
 export function LoginPage() {
+  const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const [feedback, setFeedback] = useState("")
+  const [pending, setPending] = useState(false)
 
-  function submitLogin(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!getToken()) return
+    api<AuthUser>("/me")
+      .then(() => router.replace("/"))
+      .catch(() => undefined)
+  }, [router])
+
+  async function submitLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setFeedback("Authentication is not connected in this preview. Your credentials were not sent or saved, and no session was created.")
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get("email") ?? "")
+    const password = String(form.get("password") ?? "")
+    setPending(true)
+    setFeedback("")
+    try {
+      const tokens = await api<{ accessToken: string }>("/auth/token", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      })
+      setToken(tokens.accessToken)
+      await api<AuthUser>("/me")
+      router.replace("/")
+    } catch (error) {
+      setFeedback(errorMessage(error))
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -52,15 +81,13 @@ export function LoginPage() {
 
       <section className="flex min-h-dvh flex-col px-5 py-6 sm:px-10 sm:py-9 lg:px-12 xl:px-20">
         <header className="flex items-center justify-between lg:justify-end">
-          <Link href="/" className="inline-flex items-center gap-2 text-[11px] font-medium text-[#737A75] transition hover:text-[#303733] lg:hidden">
+          <span className="inline-flex items-center gap-2 text-[11px] font-medium text-[#737A75] lg:hidden">
             <BrandMark compact />
             <span>ED Elektriks</span>
-          </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E5DD] bg-[#FBFAF7] px-2.5 py-1.5 text-[9px] font-semibold tracking-[0.08em] text-[#737A75]"><span className="size-1.5 rounded-full bg-[#C88A45]" /> PREVIEW MODE</span>
+          </span>
         </header>
 
         <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col justify-center py-10">
-          <Link href="/" className="mb-8 hidden w-fit items-center gap-1.5 text-[10px] font-medium text-[#858C87] transition hover:text-[#343B37] lg:inline-flex"><ArrowLeft size={13} /> Back to workspace</Link>
           <div>
             <p className="section-kicker">WELCOME BACK</p>
             <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-[#171C1B]">Sign in to your account</h2>
@@ -87,25 +114,12 @@ export function LoginPage() {
               </span>
             </label>
 
-            <div className="flex items-center justify-between gap-3">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[10px] text-[#68716A]">
-                <input type="checkbox" className="size-3.5 accent-[#F36B38]" />
-                Remember me
-              </label>
-              <button type="button" onClick={() => setFeedback("Password reset is not available until authentication is connected.")} className="text-[10px] font-semibold text-[#B55533] underline-offset-4 hover:underline">Forgot password?</button>
-            </div>
+            {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
 
-            {feedback && <p role="status" aria-live="polite" className="rounded-md border border-[#E9E3D8] bg-[#FBF9F3] px-3 py-2.5 text-[10px] leading-relaxed text-[#686E69]">{feedback}</p>}
-
-            <button type="submit" className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs">
-              <span>Sign in</span><ArrowRight size={15} />
+            <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
+              <span>{pending ? "Signing in…" : "Sign in"}</span><ArrowRight size={15} />
             </button>
           </form>
-
-          <div className="mt-6 flex items-start gap-2 rounded-md border border-[#E9E3D8] bg-[#FBF9F3] px-3 py-3 text-[10px] leading-relaxed text-[#737A75]">
-            <Check size={14} aria-hidden="true" className="mt-px shrink-0 text-[#63816C]" />
-            <p><strong className="font-semibold text-[#454D47]">UI preview only.</strong> Sign-in and password reset are not connected. No credentials are stored or sent.</p>
-          </div>
         </div>
 
         <footer className="mx-auto flex w-full max-w-[390px] items-center justify-between gap-3 border-t border-[#ECEBE5] pt-4 text-[9px] text-[#929892]">
