@@ -225,3 +225,76 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .metric-card { min-height: 120px; padding: 15px; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+.app-toast {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  width: min(420px, calc(100vw - 32px));
+  align-items: center;
+  gap: 11px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1E2422 0%, #171C1B 100%);
+  padding: 13px 12px 14px 13px;
+  box-shadow: 0 18px 48px rgb(16 21 19 / 32%), 0 2px 8px rgb(16 21 19 / 18%);
+}
+.app-toast::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, #F36B38, #F7A078);
+  content: "";
+}
+.app-toast-icon {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgb(243 107 56 / 16%);
+  color: #F36B38;
+}
+.app-toast-dismiss {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgb(255 255 255 / 48%);
+}
+.app-toast-dismiss:hover { background: rgb(255 255 255 / 8%); color: #fff; }
+.app-toast-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  transform-origin: left center;
+  background: rgb(243 107 56 / 55%);
+  animation: app-toast-progress 4.2s linear forwards;
+}
+.app-toast-in { animation: app-toast-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.app-toast-out { animation: app-toast-out 240ms ease forwards; }
+@keyframes app-toast-in {
+  from { opacity: 0; transform: translateY(-14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes app-toast-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
+@keyframes app-toast-progress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toast-in, .app-toast-out, .app-toast-progress { animation: none; }
+}

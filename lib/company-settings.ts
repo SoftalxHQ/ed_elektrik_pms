@@ -1,0 +1,45 @@
+import { measurementUnits } from "./measurement-units"
+
+export const COMPANY_CURRENCIES = ["NGN", "USD", "GBP", "EUR"] as const
+export type CompanyCurrency = (typeof COMPANY_CURRENCIES)[number]
+
+export type CompanySettings = {
+  name: string
+  currency: string
+  units: string[]
+  categories: string[]
+}
+
+export const defaultCompanySettings: CompanySettings = {
+  name: "ED Elektriks",
+  currency: "NGN",
+  units: [...measurementUnits],
+  categories: ["Cable", "Conduit", "Accessories", "Protection", "General"],
+}
+
+export function formatMoney(amount: number, currency = "NGN") {
+  try {
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(amount)
+  } catch {
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+      maximumFractionDigits: 2,
+    }).format(amount)
+  }
+}
+
+export function normalizeCompanySettings(value: Partial<CompanySettings> | null | undefined): CompanySettings {
+  const units = Array.isArray(value?.units) ? value.units.map((unit) => unit.trim()).filter(Boolean) : []
+  const categories = Array.isArray(value?.categories) ? value.categories.map((category) => category.trim()).filter(Boolean) : []
+  return {
+    name: value?.name?.trim() || defaultCompanySettings.name,
+    currency: value?.currency?.trim() || defaultCompanySettings.currency,
+    units: units.length ? units : defaultCompanySettings.units,
+    categories: categories.length ? categories : defaultCompanySettings.categories,
+  }
+}

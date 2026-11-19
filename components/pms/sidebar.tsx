@@ -7,7 +7,6 @@ import {
   BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
-  CircleDollarSign,
   ClipboardCheck,
   FileBarChart,
   FileSpreadsheet,
@@ -17,6 +16,7 @@ import {
   Settings2,
   ShieldAlert,
   UsersRound,
+  Wallet,
   X,
 } from "lucide-react"
 import { can, canAny, type PermissionKey } from "@/lib/permissions"
@@ -75,7 +75,7 @@ const navigation = [
       { key: "returns", label: "Material returns", icon: Package },
       { key: "damage", label: "Damage reports", icon: ShieldAlert },
       { key: "ledger", label: "Stock ledger", icon: ClipboardCheck },
-      { key: "payments", label: "Payments", icon: CircleDollarSign },
+      { key: "payments", label: "Payments", icon: Wallet },
     ],
   },
     {
@@ -116,6 +116,7 @@ export function canOpenPage(user: { permissions?: string[] } | null, page: PageK
 }
 
 interface SidebarProps {
+  companyName?: string
   activePage: PageKey
   profileName: string
   profileRole: string
@@ -129,6 +130,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({
+  companyName = "ED Elektriks",
   activePage,
   profileName,
   profileRole,
@@ -177,7 +179,7 @@ export function Sidebar({
             <span />
           </div>
           <div className="sidebar-brand-copy min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold tracking-[-0.03em] text-white">ED Elektriks</p>
+            <p className="truncate text-[15px] font-semibold tracking-[-0.03em] text-white">{companyName}</p>
             <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/45">Project operations</p>
           </div>
           <button

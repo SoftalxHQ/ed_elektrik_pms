@@ -1,9 +1,9 @@
 import { Activity, ArrowRight, BriefcaseBusiness, CircleDollarSign, ClipboardCheck, FileText, Package, ShieldAlert } from "lucide-react"
+import { formatMoney } from "@/lib/company-settings"
 import { timeOfDayGreeting } from "@/lib/utils"
+import { useCompanySettings } from "./company-settings-context"
 import type { JobRecord, StaffRecord, StockMovement } from "./types"
 import type { ReportStatus, SessionRecord } from "./create-record-dialog"
-
-const money = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 2 })
 
 export function InstallerWorkspace({
   member,
@@ -40,6 +40,7 @@ export function InstallerWorkspace({
   canSubmitDamage?: boolean
   canViewPayments?: boolean
 }) {
+  const company = useCompanySettings()
   const fnSet = new Set(jobs.map((job) => job.fn.toLowerCase()))
   const ownReports = reports.filter((report) => (member ? report.staffId === member.id : false) || fnSet.has(report.primary.toLowerCase()))
   const ownPayments = payments.filter((payment) => fnSet.has(payment.primary.toLowerCase()))
@@ -96,7 +97,7 @@ export function InstallerWorkspace({
               <ActivityRow label="Job reports" value={ownReports.length} onClick={onOpenReports} />
               <ActivityRow label="Material usage lines" value={usedLines} />
               <ActivityRow label="Damage awaiting review" value={pendingDamageCount} />
-              <ActivityRow label="Payments recorded" value={money.format(totalPaidKobo / 100)} />
+              <ActivityRow label="Payments recorded" value={formatMoney(totalPaidKobo / 100, company.currency)} />
             </div>
           </section>
         </div>

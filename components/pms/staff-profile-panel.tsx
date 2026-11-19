@@ -5,6 +5,8 @@ import { X } from "lucide-react"
 import { useToast } from "./app-toast"
 import { api, errorMessage } from "@/lib/api"
 import type { SessionRecord } from "./create-record-dialog"
+import { formatMoney } from "@/lib/company-settings"
+import { useCompanySettings } from "./company-settings-context"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
 import type { DamageReport, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
 
@@ -87,8 +89,9 @@ export function StaffProfilePanel({
   embedded?: boolean
   allowPasswordChange?: boolean
 }) {
+  const company = useCompanySettings()
   const assignedJobs = jobs.filter((job) => job.staffIds?.includes(member.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === member.name.toLowerCase()))
-  const memberMovements = movements.filter((movement) => movement.staffId === member.id)
+  const memberMovements = [...movements.filter((movement) => movement.staffId === member.id)].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
   const memberDamage = damageReports.filter((report) => report.staffId === member.id)
   const memberPayments = payments.filter((payment) => payment.staffId === member.id)
   const memberReports = reports.filter((report) => report.staffId === member.id)
@@ -129,7 +132,7 @@ export function StaffProfilePanel({
         <div>
           <h4 className="text-xs font-semibold text-[#303733]">Payments</h4>
           <p className="mt-2 text-[11px] text-[#737A75]">{assignedJobs.filter((job) => job.paymentStatus === "Paid").length} paid · {assignedJobs.filter((job) => job.paymentStatus === "Unpaid").length} unpaid jobs</p>
-          <p className="mt-1 text-[10px] text-[#838A85]">{memberPayments.length} payment entries · {new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(totalPaid)}</p>
+          <p className="mt-1 text-[10px] text-[#838A85]">{memberPayments.length} payment entries · {formatMoney(totalPaid, company.currency)}</p>
         </div>
         <div className="xl:col-span-2">
           <h4 className="text-xs font-semibold text-[#303733]">Recent activity</h4>

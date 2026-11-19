@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { newId } from "@/lib/utils"
+import { defaultCompanySettings } from "@/lib/company-settings"
 import { measurementUnits } from "@/lib/measurement-units"
 import { MaterialSelect } from "./material-select"
 import { SearchableSelect } from "./searchable-select"
@@ -58,6 +59,9 @@ export function CreateRecordDialog({
   currentStaffId,
   initialJobFn = "",
   initialReportStatus = "In Progress",
+  units = [...measurementUnits],
+  categories = defaultCompanySettings.categories,
+  currency = "NGN",
 }: {
   kind: RecordKind
   jobs: JobRecord[]
@@ -68,6 +72,9 @@ export function CreateRecordDialog({
   currentStaffId?: string
   initialJobFn?: string
   initialReportStatus?: ReportStatus
+  units?: string[]
+  categories?: readonly string[]
+  currency?: string
 }) {
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
@@ -105,7 +112,7 @@ export function CreateRecordDialog({
     status: kind === "job" ? "Pending" : kind === "staff" ? "Active" : "Pending activation",
     paymentStatus: "Not recorded",
     source: "",
-    category: kind === "material" ? "General" : "Accidental damage during installation",
+    category: kind === "material" ? (categories.find((category) => category === "General") ?? categories[0] ?? "General") : "Accidental damage during installation",
     date: new Date().toISOString().slice(0, 10),
     reportStatus: initialReportStatus,
     installationDate: new Date().toISOString().slice(0, 10),
@@ -281,7 +288,7 @@ export function CreateRecordDialog({
               <Field label="Installation location" value={values.location} onChange={(value) => update("location", value)} placeholder="Customer address or site" />
               <div className="form-grid"><AssignedStaffField staff={staff} value={values.staffIds} onChange={(value) => update("staffIds", value)} /><Field label="Scheduled date" type="date" value={values.scheduledDate} onChange={(value) => update("scheduledDate", value)} /></div>
               <div className="form-grid"><SelectField label="Job status" value={values.status} onChange={(value) => update("status", value)} options={["Pending", "Assigned", "In Progress", "Completed", "On Hold", "Cancelled"]} /><SelectField label="Payment status" value={values.paymentStatus} onChange={(value) => update("paymentStatus", value)} options={["Not recorded", "Unpaid", "Partially Paid", "Paid"]} /></div>
-              <Field label="Staff amount due (NGN)" type="number" value={values.paymentAmount} onChange={(value) => update("paymentAmount", value)} placeholder="Optional" min="0.01" step="0.01" />
+              <Field label={`Staff amount due (${currency})`} type="number" value={values.paymentAmount} onChange={(value) => update("paymentAmount", value)} placeholder="Optional" min="0.01" step="0.01" />
               <p className="form-hint">A completed job does not automatically mean the assigned staff has been paid.</p>
             </>}
             {kind === "staff" && <>
@@ -296,7 +303,7 @@ export function CreateRecordDialog({
             </>}
             {kind === "material" && <>
               <div className="form-grid"><Field label="Material name" value={values.name} onChange={(value) => update("name", value)} required placeholder="e.g. Electrical cable" /><Field label="Material code / SKU" value={values.code} onChange={(value) => update("code", value)} placeholder="Optional" /></div>
-              <div className="form-grid"><Field label="Category" value={values.category} onChange={(value) => update("category", value)} required placeholder="e.g. Cable" /><SearchableSelect id="material-unit" label="Unit of measurement" value={values.unit} onChange={(value) => update("unit", value)} emptyLabel="Select a unit" required emptyMessage="No units match that search." options={measurementUnits.map((unit) => ({ id: unit, label: unit }))} /></div>
+              <div className="form-grid"><SearchableSelect id="material-category" label="Category" value={values.category} onChange={(value) => update("category", value)} emptyLabel="Select a category" required emptyMessage="No categories match that search." options={categories.map((category) => ({ id: category, label: category }))} /><SearchableSelect id="material-unit" label="Unit of measurement" value={values.unit} onChange={(value) => update("unit", value)} emptyLabel="Select a unit" required emptyMessage="No units match that search." options={units.map((unit) => ({ id: unit, label: unit }))} /></div>
               <div className="form-grid"><Field label="Reorder threshold" type="number" min="0" step="any" value={values.reorderThreshold} onChange={(value) => update("reorderThreshold", value)} /><Field label="Description" value={values.description} onChange={(value) => update("description", value)} placeholder="Optional" /></div>
               <div className="form-note"><strong>Starting balance</strong><span> Record received stock separately to preserve the movement history.</span></div>
             </>}
@@ -315,7 +322,7 @@ export function CreateRecordDialog({
               <div className="form-note"><strong>Pending approval</strong><span> A pending report does not change stock until it is approved.</span></div>
             </>}
             {kind === "payment" && <>
-              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><Field label="Amount paid (NGN)" type="number" min="0.01" step="0.01" value={values.amount} onChange={(value) => update("amount", value)} required placeholder="0.00" /></div>
+              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><Field label={`Amount paid (${currency})`} type="number" min="0.01" step="0.01" value={values.amount} onChange={(value) => update("amount", value)} required placeholder="0.00" /></div>
               {(() => { const job = jobs.find((entry) => entry.fn.toLowerCase() === values.fn.trim().toLowerCase()); const assignedNames = job?.staff.split(",").map((name) => name.trim().toLowerCase()) ?? []; const assignedStaff = staff.filter((member) => member.status === "Active" && (job?.staffIds?.includes(member.id) || assignedNames.includes(member.name.toLowerCase()))); return <StaffSelect id="payment-staff" label="Paid to staff" value={values.paidStaffId} onChange={(value) => update("paidStaffId", value)} staff={assignedStaff} emptyLabel="Select assigned staff" required /> })()}
               <div className="form-grid"><Field label="Payment date" type="date" value={values.date} onChange={(value) => update("date", value)} required /><Field label="Payment reference" value={values.reference} onChange={(value) => update("reference", value)} placeholder="Optional" /></div>
               <Field label="Payment source" value={values.source} onChange={(value) => update("source", value)} placeholder="Bank transfer, cash, etc." />

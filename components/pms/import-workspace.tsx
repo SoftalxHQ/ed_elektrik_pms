@@ -1,6 +1,8 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { formatMoney } from "@/lib/company-settings"
+import { useCompanySettings } from "./company-settings-context"
 import { useToast } from "./app-toast"
 import { AlertTriangle, Check, Download, FileSpreadsheet, Info, Upload, X } from "lucide-react"
 import * as XLSX from "xlsx"
@@ -69,15 +71,15 @@ function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
   URL.revokeObjectURL(url)
 }
 
-function templateFor(kind: ImportKind) {
+function templateFor(kind: ImportKind, currency: string) {
   if (kind === "jobs") {
-    downloadCsv("ed-elektriks-job-import-template.csv", ["FN", "Customer Name", "Customer Phone", "Location", "Installation Type", "Assigned Staff", "Scheduled Date", "Job Status", "Payment Status", "Payment Amount (NGN)"], [])
+    downloadCsv("ed-elektriks-job-import-template.csv", ["FN", "Customer Name", "Customer Phone", "Location", "Installation Type", "Assigned Staff", "Scheduled Date", "Job Status", "Payment Status", `Payment Amount (${currency})`], [])
     return
   }
-  downloadCsv("ed-elektriks-payment-import-template.csv", ["FN", "Customer Name", "Paid to Staff", "Payment Date", "Amount (NGN)", "Payment Reference", "Payment Source", "Payment Status"], [])
+  downloadCsv("ed-elektriks-payment-import-template.csv", ["FN", "Customer Name", "Paid to Staff", "Payment Date", `Amount (${currency})`, "Payment Reference", "Payment Source", "Payment Status"], [])
 }
 
-function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs: JobRecord[], staff: StaffRecord[], payments: SessionRecord[]): ImportRow[] {
+function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs: JobRecord[], staff: StaffRecord[], payments: SessionRecord[], currency: string): ImportRow[] {
   const seenFns = new Set<string>()
   const seenPaymentRefs = new Set(payments.map((payment) => payment.secondary.trim().toLowerCase()).filter(Boolean))
   const stagedPaymentTotals = new Map<string, number>()
@@ -98,7 +100,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
       const scheduledDate = parseDate(scheduledDateRaw)
       const status = getCell(row, "Job Status", "Status")
       const paymentStatus = getCell(row, "Payment Status")
-      const amount = getCell(row, "Payment Amount (NGN)", "Payment Amount", "Amount")
+      const amount = getCell(row, `Payment Amount (${currency})`, "Payment Amount (NGN)", "Payment Amount", "Amount")
       if (!customer) issues.push("Missing customer name")
       if (staffNames.length && unknownStaff.length) issues.push(`Unknown staff: ${unknownStaff.join(", ")}`)
       if (scheduledDateRaw && !scheduledDate) issues.push("Invalid scheduled date")
@@ -114,7 +116,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
       }
     }
 
-    const amount = parseAmount(getCell(row, "Amount (NGN)", "Amount", "Payment Amount"))
+    const amount = parseAmount(getCell(row, `Amount (${currency})`, "Amount (NGN)", "Amount", "Payment Amount"))
     const paymentDate = parseDate(row[Object.keys(row).find((key) => normalizeHeader(key) === "paymentdate") ?? ""] ?? getCell(row, "Payment Date", "Date"))
     const reference = getCell(row, "Payment Reference", "Reference")
     const paymentStatus = getCell(row, "Payment Status", "Status")
@@ -140,7 +142,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
     return {
       rowNumber: index + 2,
       fn: fn || "—",
-      summary: amount === null ? "Invalid amount" : new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(amount),
+      summary: amount === null ? "Invalid amount" : formatMoney(amount, currency),
       recipient: staffName || "Missing staff",
       outcome: issues.length ? "Invalid" : existingPayment ? "Matched existing FN" : "Ready to review",
       issues: existingPayment && !issues.length ? ["This FN has payment history. Import must be reviewed without replacing existing records."] : issues,
@@ -149,6 +151,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
 }
 
 export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; staff: StaffRecord[]; payments: SessionRecord[] }) {
+  const company = useCompanySettings()
   const { success } = useToast()
   const inputRef = useRef<HTMLInputElement>(null)
   const [kind, setKind] = useState<ImportKind>("jobs")
@@ -181,9 +184,9 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       const hasAny = (...names: string[]) => names.some((name) => headers.includes(normalizeHeader(name)))
       const missing = kind === "jobs"
         ? [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny("Customer Name", "Customer") ? ["Customer Name"] : [])]
-        : [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny("Amount (NGN)", "Amount", "Payment Amount") ? ["Amount (NGN)"] : []), ...(!hasAny("Payment Date", "Date") ? ["Payment Date"] : []), ...(!hasAny("Paid to Staff", "Paid to Installer", "Installer", "Staff") ? ["Paid to Staff"] : [])]
+        : [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny(`Amount (${company.currency})`, "Amount (NGN)", "Amount", "Payment Amount") ? [`Amount (${company.currency})`] : []), ...(!hasAny("Payment Date", "Date") ? ["Payment Date"] : []), ...(!hasAny("Paid to Staff", "Paid to Installer", "Installer", "Staff") ? ["Paid to Staff"] : [])]
       if (missing.length) throw new Error(`Missing required columns: ${missing.join(", ")}.`)
-      const nextRows = buildPreview(kind, rawRows, jobs, staff, payments)
+      const nextRows = buildPreview(kind, rawRows, jobs, staff, payments, company.currency)
       setRows(nextRows)
       success("Spreadsheet preview ready")
     } catch (cause) {
@@ -204,7 +207,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       ? [row.rowNumber, row.fn, row.summary, row.recipient ?? "", row.outcome, row.issues.join("; ")]
       : [row.rowNumber, row.fn, row.summary, row.outcome, row.issues.join("; ")])
     const headers = kind === "payments"
-      ? ["Source row", "FN", "Amount (NGN)", "Paid to staff", "Outcome", "Issues"]
+      ? ["Source row", "FN", `Amount (${company.currency})`, "Paid to staff", "Outcome", "Issues"]
       : ["Source row", "FN", "Summary", "Outcome", "Issues"]
     downloadCsv(`${kind}-import-review.csv`, headers, exportRows)
   }
@@ -217,7 +220,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
           <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Import Centre</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">Validate job and payment spreadsheets before connecting a data store.</p>
         </div>
-        <button type="button" onClick={() => templateFor(kind)} className="button-secondary self-start sm:self-auto"><Download size={14} /> Download {kind === "jobs" ? "job" : "payment"} template</button>
+        <button type="button" onClick={() => templateFor(kind, company.currency)} className="button-secondary self-start sm:self-auto"><Download size={14} /> Download {kind === "jobs" ? "job" : "payment"} template</button>
       </div>
 
       <div className="session-notice" role="status">

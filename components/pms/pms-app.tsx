@@ -23,6 +23,8 @@ import { useToast } from "./app-toast"
 import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
 import { clearToken, getToken, type AuthUser } from "@/lib/auth"
+import { defaultCompanySettings, normalizeCompanySettings, type CompanySettings } from "@/lib/company-settings"
+import { CompanySettingsProvider } from "./company-settings-context"
 import { newId } from "@/lib/utils"
 import { mapNotifications, type ApiNotification, type WorkspaceNotice } from "@/lib/workspace-notices"
 import {
@@ -98,6 +100,7 @@ export function PmsApp() {
   const [reports, setReports] = useState<SessionRecord[]>([])
   const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>([])
   const [notices, setNotices] = useState<WorkspaceNotice[]>([])
+  const [companySettings, setCompanySettings] = useState<CompanySettings>(defaultCompanySettings)
 
   const isFieldScoped = Boolean(user && !can(user, "staff.view"))
   const isFieldOverview = Boolean(user && can(user, "reports.create") && !can(user, "jobs.manage"))
@@ -118,7 +121,7 @@ export function PmsApp() {
   const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
   const unreadNoticeCount = notices.filter((notice) => !notice.readAt).length
   const reload = useCallback(async () => {
-    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices] = await Promise.all([
+    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings] = await Promise.all([
       tryGet<ApiJob[]>("/jobs", []),
       tryGet<ApiStaff[]>("/staff", []),
       tryGet<ApiMaterial[]>("/materials", []),
@@ -128,6 +131,7 @@ export function PmsApp() {
       tryGet<ApiReport[]>("/reports", []),
       tryGet<ActivityEvent[]>("/activity", []),
       tryGet<ApiNotification[]>("/notifications", []),
+      tryGet<CompanySettings>("/settings", defaultCompanySettings),
     ])
     const mappedStaff = nextStaff.map((member) => mapStaff(member, nextStaff))
     setJobs(nextJobs)
@@ -139,6 +143,7 @@ export function PmsApp() {
     setReports(nextReports.map(mapReport))
     setActivityEvents(nextActivity)
     setNotices(mapNotifications(nextNotices))
+    setCompanySettings(normalizeCompanySettings(nextSettings))
   }, [])
 
   useEffect(() => {
@@ -522,8 +527,10 @@ export function PmsApp() {
   }
 
   return (
+    <CompanySettingsProvider value={companySettings}>
     <div className="pms-app">
       <Sidebar
+        companyName={companySettings.name}
         activePage={activePage}
         profileName={user.name}
         profileRole={user.role}
@@ -540,7 +547,7 @@ export function PmsApp() {
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" aria-label="Open navigation" className="icon-button topbar-nav-toggle lg:hidden" onClick={() => setMobileMenuOpen(true)}><Menu size={19} /></button>
             <div className="min-w-0">
-              <p className="hidden items-center gap-2 text-[10px] font-medium tracking-wide text-[#8B918D] sm:flex"><span>ED ELEKTRIKS PMS</span><span className="text-[#C2C5C1]">/</span><span className="truncate text-[#5D655F]">{isInstallerView && activePage === "reports" ? "Job reports" : pageLabels[activePage]}</span></p>
+              <p className="hidden items-center gap-2 text-[10px] font-medium tracking-wide text-[#8B918D] sm:flex"><span>{companySettings.name.toUpperCase()} PMS</span><span className="text-[#C2C5C1]">/</span><span className="truncate text-[#5D655F]">{isInstallerView && activePage === "reports" ? "Job reports" : pageLabels[activePage]}</span></p>
               <p className="truncate text-sm font-semibold text-[#252C28] sm:hidden">{isInstallerView && activePage === "reports" ? "Job reports" : pageLabels[activePage]}</p>
             </div>
           </div>
@@ -666,17 +673,18 @@ export function PmsApp() {
               onReviewDamage={() => undefined}
               viewer={activeInstaller}
               showCompanySettings={can(user, "settings.company")}
+              onCompanySettingsSaved={(settings) => setCompanySettings(normalizeCompanySettings(settings))}
               notices={notices}
               onMarkNoticeRead={markNoticeRead}
               onMarkAllNoticesRead={markAllNoticesRead}
             />
           )}
           {!isInstallerView && activePage === "staff" && <section className="surface-card p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#202623]">Recent role changes</h3><p className="mt-1 text-[11px] text-[#838A85]">Role updates recorded during this session</p></div><span className="status-badge">{roleAudit.length} changes</span></div>{roleAudit.length ? <div className="mt-3 flex flex-col divide-y divide-[#F0F0EB]">{roleAudit.slice(0, 6).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11px]"><span className="font-medium text-[#303733]">{entry.staffName}</span><span className="text-[#737A75]">{entry.from} → {entry.to}</span><time className="text-[#8A908C]">{new Date(entry.changedAt).toLocaleString("en-GB")}</time></div>)}</div> : <p className="mt-3 text-[11px] text-[#858C87]">Role changes made in this workspace will be listed here.</p>}</section>}
-          <footer className="page-footer"><span>ED Elektriks PMS</span><span>{user.role} · {jobCount} {jobCount === 1 ? "job" : "jobs"}</span></footer>
+          <footer className="page-footer"><span>{companySettings.name} PMS</span><span>{user.role} · {jobCount} {jobCount === 1 ? "job" : "jobs"}</span></footer>
         </main>
       </div>
 
-      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} materials={catalog} currentStaffId={user.id} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
+      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} materials={catalog} units={companySettings.units} categories={companySettings.categories} currency={companySettings.currency} currentStaffId={user.id} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
       {jobReportOpen && (
         <NewJobReportDialog
           key={`${jobReportSource}-${reportJobFn}-${reportInitialStatus}`}
@@ -750,6 +758,7 @@ export function PmsApp() {
         />
       )}
     </div>
+    </CompanySettingsProvider>
   )
 }
 

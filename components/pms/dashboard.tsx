@@ -12,6 +12,8 @@ import {
   UsersRound,
 } from "lucide-react"
 import { useMemo, useState } from "react"
+import { formatMoney } from "@/lib/company-settings"
+import { useCompanySettings } from "./company-settings-context"
 import type { DamageReport, JobRecord, StockMovement } from "./types"
 
 interface DashboardProps {
@@ -32,8 +34,6 @@ interface DashboardProps {
   onOpenJobs: () => void
   onOpenPage: (page: "staff" | "materials" | "issuance" | "returns" | "damage" | "payments" | "ledger") => void
 }
-
-const money = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 2 })
 
 function MetricCard({
   label,
@@ -79,6 +79,7 @@ function EmptyChart() {
 }
 
 export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, activeStaff, stockedMaterialLines, custodyMaterialLines, issuedMovementCount, returnedMovementCount, pendingDamageCount, approvedDamageCount, recentIssuance, pendingDamageReports, onCreateJob, onOpenJobs, onOpenPage }: DashboardProps) {
+  const company = useCompanySettings()
   const [activityRange, setActivityRange] = useState(7)
   const activityJobs = useMemo(() => {
     const cutoff = Date.now() - activityRange * 24 * 60 * 60 * 1000
@@ -96,7 +97,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="section-kicker">ED ELEKTRIKS · OPERATIONS</p>
+          <p className="section-kicker">{company.name.toUpperCase()} · OPERATIONS</p>
           <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Operations overview</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">A clear view of your installation operations.</p>
         </div>
@@ -150,7 +151,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
             <p className="mt-1 text-[11px] text-[#838A85]">Activity across the workspace</p>
           </div>
           <div className="flex flex-col gap-0 px-5 sm:px-6">
-            <SnapshotRow icon={CircleDollarSign} label="Jobs with staff payment" value={`${paid}`} note={`${money.format(amountPaidToStaff)} recorded`} onClick={() => onOpenPage("payments")} />
+            <SnapshotRow icon={CircleDollarSign} label="Jobs with staff payment" value={`${paid}`} note={`${formatMoney(amountPaidToStaff, company.currency)} recorded`} onClick={() => onOpenPage("payments")} />
             <SnapshotRow icon={ArrowDownRight} label="Jobs unpaid to staff" value={`${unpaid}`} note="Outstanding staff payments" onClick={() => onOpenPage("payments")} />
             <SnapshotRow icon={Package} label="Materials consumed" value={String(usageCount)} note={usageCount ? "Movement lines recorded" : "No usage recorded"} onClick={() => onOpenPage("ledger")} />
             <SnapshotRow icon={ShieldAlert} label="Damage approvals pending" value={String(pendingDamageCount)} note={`${approvedDamageCount} reports approved`} onClick={() => onOpenPage("damage")} />
