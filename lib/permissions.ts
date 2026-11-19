@@ -49,7 +49,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   "payments.view": "View payments",
   "payments.create": "Record payments",
   "imports.view": "Use Import Centre",
-  "settings.company": "Company settings",
+  "settings.company": "Edit company settings",
 }
 
 export const PERMISSION_GROUPS: { label: string; keys: PermissionKey[] }[] = [

@@ -86,7 +86,7 @@ export function CompanySettingsCard({
     [ "Company", settings.name, `${settings.currency} · Business identity` ],
     [ "Installation", "Job reference format", "FN configuration and job categories" ],
     [ "Materials", `${settings.units.length} units · ${settings.categories.length} categories`, "Catalogue and stock preferences" ],
-    [ "Access", "Roles and permissions", "Signed-in staff role drives workspace access" ],
+    [ "Access", "Roles and permissions", "Grant Edit company settings on a staff profile" ],
   ] as const
 
   return (

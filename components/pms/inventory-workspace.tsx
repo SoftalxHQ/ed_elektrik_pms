@@ -49,6 +49,7 @@ const pageMeta: Record<InventoryPage, { title: string; eyebrow: string; descript
 
 const formatQuantity = (quantity: number, unit: string) => `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 }).format(quantity)} ${unit}`
 const shortDate = (date: string) => new Date(date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+const CATALOGUE_PAGE_SIZE = 8
 
 export function InventoryWorkspace(props: InventoryWorkspaceProps) {
   const { page, materials, staff, jobs, movements, damageReports, onCreateMaterial, onReceive, onIssue, onTransfer, onConsume, onReturn, onSubmitDamage, onReviewDamage, canReviewDamage = true, canReceive = true, canIssue = true, canTransfer = true, canConsume = true, canReturn = true, canManageMaterials = true, canSubmitDamage = true, launchDialog, onLaunchHandled } = props
@@ -73,8 +74,12 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
   const [viewingBatch, setViewingBatch] = useState<MovementBatch | null>(null)
   const [viewingCustody, setViewingCustody] = useState<StaffRecord | null>(null)
   const [workspaceTab, setWorkspaceTab] = useState<"primary" | "custody">("primary")
+  const [cataloguePage, setCataloguePage] = useState(1)
   const submittingRef = useRef(false)
 
+  const cataloguePageCount = Math.max(1, Math.ceil(materials.length / CATALOGUE_PAGE_SIZE))
+  const safeCataloguePage = Math.min(cataloguePage, cataloguePageCount)
+  const visibleMaterials = materials.slice((safeCataloguePage - 1) * CATALOGUE_PAGE_SIZE, safeCataloguePage * CATALOGUE_PAGE_SIZE)
   const balances = useMemo(() => Object.fromEntries(materials.map((material) => [material.id, getMaterialBalances(movements, material.id)])), [materials, movements])
   const warehouseSkuCount = materials.filter((item) => (balances[item.id]?.warehouse ?? 0) > 0).length
   const staffHoldingCount = staff.filter((member) => materials.some((material) => getLocationBalance(movements, material.id, staffLocation(member.id)) > 0)).length
@@ -279,14 +284,58 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
         <WorkspaceTabs
           primaryLabel="Catalogue"
           tab={workspaceTab}
-          onTabChange={setWorkspaceTab}
+          onTabChange={(tab) => { setWorkspaceTab(tab); setCataloguePage(1) }}
           actions={workspaceTab === "primary" && (canConsume || canSubmitDamage) ? <>
             {canConsume && <button type="button" className="button-secondary !min-h-8 !px-2.5 !text-[10px]" onClick={() => openDialog("consume")}><ClipboardCheck size={14} /> Record usage</button>}
             {canSubmitDamage && <button type="button" className="button-secondary !min-h-8 !px-2.5 !text-[10px]" onClick={() => openDialog("damage")}><ShieldAlert size={14} /> Report damage</button>}
           </> : null}
         />
         {workspaceTab === "primary" ? (
-          materials.length ? <div className="overflow-x-auto"><table className="data-table min-w-[760px]"><thead><tr><th>Material</th><th>SKU / category</th><th>Unit</th><th>Warehouse</th><th>Staff custody</th><th>Reorder point</th></tr></thead><tbody>{materials.map((material) => <tr key={material.id}><td><span className="font-semibold text-[#252C28]">{material.name}</span><span className="mt-1 block text-[10px] text-[#838A85]">{material.description || "No description"}</span></td><td>{material.code || "—"}<span className="mt-1 block text-[10px] text-[#838A85]">{material.category}</span></td><td>{material.unit}</td><td>{formatQuantity(balances[material.id]?.warehouse ?? 0, material.unit)}</td><td>{formatQuantity(balances[material.id]?.staffCustody ?? 0, material.unit)}</td><td>{formatQuantity(material.reorderThreshold, material.unit)}</td></tr>)}</tbody></table></div> : <Empty title="No material catalogue yet" description="Add a material, then record a stock receipt to establish its opening balance." />
+          materials.length ? (
+            <>
+              <div className="overflow-x-auto">
+                <table className="data-table min-w-[760px]">
+                  <thead>
+                    <tr>
+                      <th>Material</th>
+                      <th>SKU / category</th>
+                      <th>Unit</th>
+                      <th>Warehouse</th>
+                      <th>Staff custody</th>
+                      <th>Reorder point</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleMaterials.map((material) => (
+                      <tr key={material.id}>
+                        <td>
+                          <span className="font-semibold text-[#252C28]">{material.name}</span>
+                          <span className="mt-1 block text-[10px] text-[#838A85]">{material.description || "No description"}</span>
+                        </td>
+                        <td>
+                          {material.code || "—"}
+                          <span className="mt-1 block text-[10px] text-[#838A85]">{material.category}</span>
+                        </td>
+                        <td>{material.unit}</td>
+                        <td>{formatQuantity(balances[material.id]?.warehouse ?? 0, material.unit)}</td>
+                        <td>{formatQuantity(balances[material.id]?.staffCustody ?? 0, material.unit)}</td>
+                        <td>{formatQuantity(material.reorderThreshold, material.unit)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {cataloguePageCount > 1 && (
+                <div className="flex items-center justify-between gap-3 border-t border-[#F0F0EB] px-5 py-3 sm:px-6">
+                  <p className="text-[11px] text-[#737A75]">Page {safeCataloguePage} of {cataloguePageCount} · {materials.length} materials</p>
+                  <div className="flex gap-2">
+                    <button type="button" className="button-secondary !min-h-8" disabled={safeCataloguePage <= 1} onClick={() => setCataloguePage(safeCataloguePage - 1)}>Previous</button>
+                    <button type="button" className="button-secondary !min-h-8" disabled={safeCataloguePage >= cataloguePageCount} onClick={() => setCataloguePage(safeCataloguePage + 1)}>Next</button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : <Empty title="No material catalogue yet" description="Add a material, then record a stock receipt to establish its opening balance." />
         ) : (
           <StaffCustodyTable staff={staff} materials={materials} movements={movements} onView={setViewingCustody} />
         )}
