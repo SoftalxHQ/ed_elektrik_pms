@@ -19,6 +19,7 @@ import { InventoryWorkspace } from "./inventory-workspace"
 import { ImportWorkspace } from "./import-workspace"
 import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
 import type { DamageReport, DamageStatus, MaterialRecord, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
+import { useToast } from "./app-toast"
 import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
 import { clearToken, getToken, type AuthUser } from "@/lib/auth"
@@ -31,7 +32,6 @@ import {
   mapStaff,
   materialCodeFrom,
   requiredText,
-  usagesFromMovements,
   type ApiDamage,
   type ApiJob,
   type ApiMaterial,
@@ -73,6 +73,7 @@ function pageFromLocation(pathname: string, search = ""): PageKey {
 export function PmsApp() {
   const router = useRouter()
   const pathname = usePathname()
+  const { success } = useToast()
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loadError, setLoadError] = useState("")
   const [bootError, setBootError] = useState("")
@@ -116,10 +117,6 @@ export function PmsApp() {
   const visiblePayments = useMemo(() => payments.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, payments])
   const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
   const unreadNoticeCount = notices.filter((notice) => !notice.readAt).length
-  const materialUsage = useMemo(() => usagesFromMovements(movements), [movements])
-  const visibleMaterialUsage = useMemo(() => materialUsage.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, materialUsage])
-  const materials = useMemo(() => catalog.map((item) => ({ id: item.id, primary: item.name, secondary: item.code || "No code", detail: item.unit, status: item.active ? "Active" : "Inactive", createdAt: item.createdAt })), [catalog])
-
   const reload = useCallback(async () => {
     const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices] = await Promise.all([
       tryGet<ApiJob[]>("/jobs", []),
@@ -305,12 +302,14 @@ export function PmsApp() {
     }
     await reload()
     setDialogKind(null)
+    success(record.kind === "job" ? "Job created" : record.kind === "staff" ? "Staff member added" : record.kind === "material" ? "Material added" : record.kind === "payment" ? "Payment recorded" : "Job report submitted")
   }
 
   async function updateJobStatus(id: string, status: JobStatus) {
     try {
       await api(`/jobs/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) })
       await reload()
+      success("Job status updated")
     } catch (error) {
       setLoadError(errorMessage(error))
     }
@@ -320,6 +319,7 @@ export function PmsApp() {
     try {
       await api(`/staff/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) })
       await reload()
+      success("Staff status updated")
     } catch (error) {
       setLoadError(errorMessage(error))
     }
@@ -329,6 +329,7 @@ export function PmsApp() {
     try {
       await api("/inventory/receipts", { method: "POST", body: JSON.stringify(input) })
       await reload()
+      success("Stock receipt recorded")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -339,6 +340,7 @@ export function PmsApp() {
     try {
       await api("/inventory/issuances", { method: "POST", body: JSON.stringify({ ...input, fn: input.fn || undefined }) })
       await reload()
+      success("Issuance recorded")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -349,6 +351,7 @@ export function PmsApp() {
     try {
       await api("/inventory/transfers", { method: "POST", body: JSON.stringify(input) })
       await reload()
+      success("Transfer recorded")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -397,6 +400,7 @@ export function PmsApp() {
         }),
       })
       await reload()
+      success("Job report submitted")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -414,6 +418,7 @@ export function PmsApp() {
         }),
       })
       await reload()
+      success("Material usage recorded")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -431,6 +436,7 @@ export function PmsApp() {
         }),
       })
       await reload()
+      success("Return recorded")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -448,6 +454,7 @@ export function PmsApp() {
         }),
       })
       await reload()
+      success("Damage report submitted")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -462,6 +469,7 @@ export function PmsApp() {
         await api(`/damage-reports/${id}/approve`, { method: "POST", body: JSON.stringify({ quantity, reason }) })
       }
       await reload()
+      success(status === "Declined" ? "Damage report declined" : "Damage report approved")
       return ""
     } catch (error) {
       return errorMessage(error)
@@ -633,11 +641,9 @@ export function PmsApp() {
               page={activePage}
               jobs={visibleJobs}
               staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff}
-              materials={materials}
               catalog={catalog}
               movements={movements.filter((movement) => !isInstallerView || Boolean(activeInstaller && movement.staffId === activeInstaller.id))}
               damageReports={damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id))}
-              materialUsage={visibleMaterialUsage}
               damage={[]}
               payments={visiblePayments}
               reports={visibleReports}
@@ -735,6 +741,7 @@ export function PmsApp() {
             }
             setStaffDialog(undefined)
             await reload()
+            success(staffDialog ? "Staff member updated" : "Staff member added")
             if (staffDialog?.id === user.id) {
               const me = await api<AuthUser>("/me")
               setUser(me)

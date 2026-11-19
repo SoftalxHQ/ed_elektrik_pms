@@ -222,14 +222,7 @@ export function Sidebar({
           ))}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <div className="sidebar-status mb-3 flex items-start gap-2.5 rounded-md border border-white/10 bg-white/[0.035] p-3">
-            <Activity size={15} className="mt-0.5 shrink-0 text-[#A6D5B5]" aria-hidden="true" />
-            <div className="sidebar-status-copy min-w-0">
-              <p className="text-[11px] font-medium text-white/80">{profileRole}</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-white/45">Signed in to the operations workspace.</p>
-            </div>
-          </div>
+        <div className="border-t border-white/10 p-3">   
           <div className="flex items-center gap-2.5 rounded-md px-2 py-2">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F36B38] text-[11px] font-semibold text-white">{profileInitials}</div>
             <div className="sidebar-profile-copy min-w-0 flex-1">

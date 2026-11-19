@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useState } from "react"
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react"
+import { useToast } from "./app-toast"
 import { api, errorMessage } from "@/lib/api"
 
 export function ResetPasswordPage() {
@@ -16,6 +17,7 @@ export function ResetPasswordPage() {
 
 function ResetPasswordForm() {
   const router = useRouter()
+  const { success } = useToast()
   const searchParams = useSearchParams()
   const token = searchParams.get("token")?.trim() ?? ""
   const [pending, setPending] = useState(false)
@@ -42,6 +44,7 @@ function ResetPasswordForm() {
         method: "POST",
         body: JSON.stringify({ token, newPassword }),
       })
+      success("Password updated")
       router.replace("/login")
     } catch (error) {
       setFeedback(errorMessage(error))
@@ -56,6 +59,7 @@ function ResetPasswordForm() {
       <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-[#171C1B]">Choose a new password</h2>
       <p className="mt-2 text-sm leading-relaxed text-[#737A75]">Use at least 6 characters. You will sign in with this password afterwards.</p>
       <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
+        {feedback ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
         <label htmlFor="reset-password" className="field-label !gap-2 text-[11px]">
           <span>New password</span>
           <span className="relative flex items-center">
@@ -70,7 +74,6 @@ function ResetPasswordForm() {
           <span>Confirm password</span>
           <input id="reset-confirm" name="confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={6} placeholder="Repeat the new password" className="field-input !min-h-11 !rounded-md !text-[12px]" />
         </label>
-        {feedback && <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
         <button type="submit" disabled={pending || !token} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
           <span>{pending ? "Saving…" : "Update password"}</span><ArrowRight size={15} />
         </button>

@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { newId } from "@/lib/utils"
+import { measurementUnits } from "@/lib/measurement-units"
 import { MaterialSelect } from "./material-select"
+import { SearchableSelect } from "./searchable-select"
 import { StaffSelect } from "./staff-select"
 import { roleDescriptions, staffRoles, type JobRecord, type JobStatus, type MaterialRecord, type PaymentStatus, type StaffRecord } from "./types"
 
@@ -272,6 +274,7 @@ export function CreateRecordDialog({
         </div>
         <form onSubmit={submit} className="flex max-h-[calc(100dvh-110px)] flex-col">
           <div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
+            {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
             {kind === "job" && <>
               <div className="form-grid"><Field label="FN / Job reference" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="e.g. 2026-0142" /><Field label="Customer name" value={values.customer} onChange={(value) => update("customer", value)} required placeholder="Full name" /></div>
               <div className="form-grid"><Field label="Customer phone" value={values.phone} onChange={(value) => update("phone", value)} placeholder="Optional" /><Field label="Installation type" value={values.type} onChange={(value) => update("type", value)} placeholder="e.g. Solar installation" /></div>
@@ -293,7 +296,7 @@ export function CreateRecordDialog({
             </>}
             {kind === "material" && <>
               <div className="form-grid"><Field label="Material name" value={values.name} onChange={(value) => update("name", value)} required placeholder="e.g. Electrical cable" /><Field label="Material code / SKU" value={values.code} onChange={(value) => update("code", value)} placeholder="Optional" /></div>
-              <div className="form-grid"><Field label="Category" value={values.category} onChange={(value) => update("category", value)} required placeholder="e.g. Cable" /><Field label="Unit of measurement" value={values.unit} onChange={(value) => update("unit", value)} required placeholder="e.g. metres, units, rolls" /></div>
+              <div className="form-grid"><Field label="Category" value={values.category} onChange={(value) => update("category", value)} required placeholder="e.g. Cable" /><SearchableSelect id="material-unit" label="Unit of measurement" value={values.unit} onChange={(value) => update("unit", value)} emptyLabel="Select a unit" required emptyMessage="No units match that search." options={measurementUnits.map((unit) => ({ id: unit, label: unit }))} /></div>
               <div className="form-grid"><Field label="Reorder threshold" type="number" min="0" step="any" value={values.reorderThreshold} onChange={(value) => update("reorderThreshold", value)} /><Field label="Description" value={values.description} onChange={(value) => update("description", value)} placeholder="Optional" /></div>
               <div className="form-note"><strong>Starting balance</strong><span> Record received stock separately to preserve the movement history.</span></div>
             </>}
@@ -328,7 +331,6 @@ export function CreateRecordDialog({
               <TextField label="Additional remarks" value={values.remarks} onChange={(value) => update("remarks", value)} placeholder="Optional" />
               <div className="form-note"><strong>Multiple visits supported</strong><span> Each submission creates a separate report linked to this FN.</span></div>
             </>}
-            {error && <p role="alert" className="mt-4 rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p>}
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6">
             <button type="button" onClick={onClose} className="button-quiet" disabled={saving}>Cancel</button>

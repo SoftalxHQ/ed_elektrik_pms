@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
+import { useToast } from "./app-toast"
 import { api, errorMessage } from "@/lib/api"
 import type { SessionRecord } from "./create-record-dialog"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
@@ -167,16 +168,15 @@ export function StaffProfilePanel({
 }
 
 function ChangePasswordForm() {
+  const { success } = useToast()
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [pending, setPending] = useState(false)
-  const [feedback, setFeedback] = useState("")
   const [error, setError] = useState("")
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setFeedback("")
     setError("")
     if (newPassword !== confirmPassword) {
       setError("New password and confirmation do not match.")
@@ -195,7 +195,7 @@ function ChangePasswordForm() {
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
-      setFeedback(result.message)
+      success(result.message || "Password updated")
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {
@@ -210,6 +210,7 @@ function ChangePasswordForm() {
         <p className="mt-1 text-[11px] text-[#838A85]">Change the password you use to sign in to this workspace.</p>
       </div>
       <form onSubmit={submit} className="px-5 py-5 sm:px-6">
+        {error ? <p role="alert" className="mb-3 rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2 text-xs text-[#A44323]">{error}</p> : null}
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="field-label">
             <span className="field-label-copy">Current password</span>
@@ -224,8 +225,6 @@ function ChangePasswordForm() {
             <input className="field-input" type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
           </label>
         </div>
-        {error ? <p role="alert" className="mt-3 text-[11px] text-[#A44323]">{error}</p> : null}
-        {feedback ? <p role="status" className="mt-3 text-[11px] text-[#2F6B45]">{feedback}</p> : null}
         <button type="submit" disabled={pending} className="button-primary mt-4 !min-h-9 disabled:opacity-70">{pending ? "Saving…" : "Update password"}</button>
       </form>
     </section>

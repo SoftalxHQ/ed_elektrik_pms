@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { useToast } from "./app-toast"
 import { AlertTriangle, Check, Download, FileSpreadsheet, Info, Upload, X } from "lucide-react"
 import * as XLSX from "xlsx"
 import type { JobRecord, StaffRecord } from "./types"
@@ -148,6 +149,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
 }
 
 export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; staff: StaffRecord[]; payments: SessionRecord[] }) {
+  const { success } = useToast()
   const inputRef = useRef<HTMLInputElement>(null)
   const [kind, setKind] = useState<ImportKind>("jobs")
   const [rows, setRows] = useState<ImportRow[]>([])
@@ -183,6 +185,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       if (missing.length) throw new Error(`Missing required columns: ${missing.join(", ")}.`)
       const nextRows = buildPreview(kind, rawRows, jobs, staff, payments)
       setRows(nextRows)
+      success("Spreadsheet preview ready")
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "This file could not be read.")
     } finally {
@@ -239,6 +242,7 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       </section>
 
       <section className="surface-card p-4 sm:p-5">
+        {error ? <p role="alert" className="mb-4 rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><Upload size={17} /></span><div><h3 className="text-xs font-semibold text-[#303733]">Upload a spreadsheet</h3><p className="mt-1 text-[10px] text-[#858C87]">.xlsx, .xls or .csv · maximum 10 MB · first worksheet only</p>{filename && <p className="mt-1.5 truncate text-[10px] font-medium text-[#59615B]">{filename}</p>}</div></div>
           <div className="flex flex-wrap items-center gap-2">
@@ -247,7 +251,6 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
             <button type="button" className="button-primary" onClick={() => inputRef.current?.click()} disabled={isReading}><Upload size={14} />{isReading ? "Reading file…" : "Choose file"}</button>
           </div>
         </div>
-        {error && <p role="alert" className="mt-4 rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p>}
       </section>
 
       {rows.length > 0 && <>

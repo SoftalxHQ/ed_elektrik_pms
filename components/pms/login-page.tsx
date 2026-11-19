@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ArrowRight, Eye, EyeOff, FileText, LockKeyhole, Mail, Package, ShieldCheck } from "lucide-react"
+import { useToast } from "./app-toast"
 import { api, errorMessage } from "@/lib/api"
 import { getToken, setToken, type AuthUser } from "@/lib/auth"
 
@@ -21,6 +22,7 @@ type TokenResponse = {
 
 export function LoginPage() {
   const router = useRouter()
+  const { success } = useToast()
   const [showPassword, setShowPassword] = useState(false)
   const [feedback, setFeedback] = useState("")
   const [pending, setPending] = useState(false)
@@ -86,6 +88,7 @@ export function LoginPage() {
       })
       setForgotSent(true)
       setForgotNotice(result.message)
+      success("Reset instructions sent")
     } catch (error) {
       setFeedback(errorMessage(error))
     } finally {
@@ -166,6 +169,7 @@ export function LoginPage() {
                 </div>
               ) : (
                 <form onSubmit={submitForgot} className="mt-8 flex flex-col gap-5">
+                  {feedback ? <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
                   <label htmlFor="forgot-email" className="field-label !gap-2 text-[11px]">
                     <span>Email address</span>
                     <span className="relative flex items-center">
@@ -173,7 +177,6 @@ export function LoginPage() {
                       <input id="forgot-email" name="email" type="email" autoComplete="username" required placeholder="you@company.com" className="field-input !min-h-11 !rounded-md !pl-10 !text-[12px]" />
                     </span>
                   </label>
-                  {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
                   <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
                     <span>{pending ? "Sending…" : "Send reset instructions"}</span><ArrowRight size={15} />
                   </button>
@@ -189,11 +192,11 @@ export function LoginPage() {
                 <p className="mt-2 text-sm leading-relaxed text-[#737A75]">We sent a sign-in code to {otpEmail}. It expires in 10 minutes.</p>
               </div>
               <form onSubmit={submitOtp} className="mt-8 flex flex-col gap-5">
+                {feedback ? <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
                 <label htmlFor="login-code" className="field-label !gap-2 text-[11px]">
                   <span>Verification code</span>
                   <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} placeholder="000000" className="field-input !min-h-11 !rounded-md !text-center !text-lg !tracking-[0.4em]" />
                 </label>
-                {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
                 <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
                   <span>{pending ? "Verifying…" : "Verify and sign in"}</span><ArrowRight size={15} />
                 </button>
@@ -209,6 +212,7 @@ export function LoginPage() {
               </div>
 
               <form onSubmit={submitLogin} className="mt-8 flex flex-col gap-5">
+                {feedback ? <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
                 <label htmlFor="login-email" className="field-label !gap-2 text-[11px]">
                   <span>Email address</span>
                   <span className="relative flex items-center">
@@ -227,8 +231,6 @@ export function LoginPage() {
                     </button>
                   </span>
                 </label>
-
-                {feedback && <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p>}
 
                 <button type="button" className="self-start text-[11px] font-medium text-[#C65A32] hover:text-[#A44323]" onClick={() => { setForgotOpen(true); setFeedback(""); setForgotSent(false); setForgotNotice("") }}>Forgot password?</button>
 
