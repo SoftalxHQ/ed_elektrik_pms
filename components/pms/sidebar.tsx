@@ -34,7 +34,29 @@ export type PageKey =
   | "reports"
   | "imports"
   | "notifications"
+  | "activity"
   | "settings"
+
+export const PAGE_KEYS: PageKey[] = [
+  "overview",
+  "jobs",
+  "staff",
+  "materials",
+  "issuance",
+  "returns",
+  "damage",
+  "ledger",
+  "payments",
+  "reports",
+  "imports",
+  "notifications",
+  "activity",
+  "settings",
+]
+
+export function isPageKey(value: string | null | undefined): value is PageKey {
+  return Boolean(value && PAGE_KEYS.includes(value as PageKey))
+}
 
 const navigation = [
   {
@@ -68,6 +90,7 @@ const navigation = [
     label: "System",
     items: [
       { key: "notifications", label: "Notifications", icon: Bell },
+      { key: "activity", label: "Activity log", icon: Activity },
       { key: "settings", label: "Settings", icon: Settings2 },
     ],
   },

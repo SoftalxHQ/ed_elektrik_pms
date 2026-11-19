@@ -11,6 +11,7 @@ export type ApiJob = JobRecord
 export type ApiMaterial = MaterialRecord & { updatedAt?: string }
 export type ApiStaff = Omit<StaffRecord, "supervisor"> & {
   supervisorId?: string
+  supervisorName?: string
   permissions?: string[]
   updatedAt?: string
 }
@@ -63,7 +64,10 @@ export type ApiConsumption = {
 }
 
 export function mapStaff(staff: ApiStaff, directory: ApiStaff[] = []): StaffRecord {
-  const supervisor = directory.find((member) => member.id === staff.supervisorId)
+  const supervisor =
+    staff.supervisorName ||
+    directory.find((member) => member.id === staff.supervisorId)?.name ||
+    ""
   return {
     id: staff.id,
     name: staff.name,
@@ -75,7 +79,8 @@ export function mapStaff(staff: ApiStaff, directory: ApiStaff[] = []): StaffReco
     department: staff.department,
     jobTitle: staff.jobTitle,
     employmentDate: staff.employmentDate,
-    supervisor: supervisor?.name ?? "",
+    supervisor,
+    supervisorId: staff.supervisorId,
     status: staff.status,
     permissions: staff.permissions ?? [],
     createdAt: staff.createdAt,

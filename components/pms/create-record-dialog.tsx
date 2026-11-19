@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { newId } from "@/lib/utils"
+import { MaterialSelect } from "./material-select"
+import { StaffSelect } from "./staff-select"
 import { roleDescriptions, staffRoles, type JobRecord, type JobStatus, type MaterialRecord, type PaymentStatus, type StaffRecord } from "./types"
 
 export type RecordKind = "job" | "staff" | "material" | "usage" | "damage" | "payment" | "report"
@@ -30,7 +32,7 @@ export interface SessionRecord {
 
 export type RecordSave =
   | { kind: "job"; value: JobRecord }
-  | { kind: "staff"; value: StaffRecord; password: string }
+  | { kind: "staff"; value: StaffRecord; password?: string }
   | { kind: "material"; value: MaterialRecord }
   | { kind: "usage" | "damage" | "payment" | "report"; value: SessionRecord }
 
@@ -48,6 +50,7 @@ export function CreateRecordDialog({
   kind,
   jobs,
   staff,
+  materials = [],
   onClose,
   onSave,
   currentStaffId,
@@ -57,6 +60,7 @@ export function CreateRecordDialog({
   kind: RecordKind
   jobs: JobRecord[]
   staff: StaffRecord[]
+  materials?: MaterialRecord[]
   onClose: () => void
   onSave: (record: RecordSave) => void | Promise<void>
   currentStaffId?: string
@@ -82,11 +86,13 @@ export function CreateRecordDialog({
     jobTitle: "Installation Staff",
     employmentDate: new Date().toISOString().slice(0, 10),
     supervisor: "",
+    supervisorId: "",
     role: "Installation Staff",
     address: "",
     code: "",
     unit: "",
     material: "",
+    materialId: "",
     quantity: "",
     otherCategory: "",
     description: "",
@@ -157,8 +163,8 @@ export function CreateRecordDialog({
     }
 
     if (kind === "staff") {
-      const generatedId = values.staffId.trim() || `EE-${new Date().getFullYear()}-${String(staff.length + 1).padStart(4, "0")}`
-      const duplicate = staff.some((member) => member.staffId.toLowerCase() === generatedId.toLowerCase() || member.email.toLowerCase() === values.email.trim().toLowerCase())
+      const staffId = values.staffId.trim()
+      const duplicate = staff.some((member) => (staffId && member.staffId.toLowerCase() === staffId.toLowerCase()) || member.email.toLowerCase() === values.email.trim().toLowerCase())
       if (duplicate) {
         setError("A staff member with this ID or email already exists.")
         return
@@ -169,7 +175,7 @@ export function CreateRecordDialog({
         email: values.email.trim(),
         phone: values.phone.trim(),
         address: values.address.trim(),
-        staffId: generatedId,
+        staffId,
         role: values.role as StaffRecord["role"],
         department: values.department.trim(),
         jobTitle: values.jobTitle.trim(),
@@ -178,11 +184,7 @@ export function CreateRecordDialog({
         status: values.status as StaffRecord["status"],
         createdAt: now,
       }
-      if (values.password.trim().length < 12) {
-        setError("Set a password of at least 12 characters. This is how the staff member will sign in.")
-        return
-      }
-      await onSave({ kind, value, password: values.password })
+      await onSave({ kind, value })
       return
     }
 
@@ -253,7 +255,7 @@ export function CreateRecordDialog({
       setError("This job is already completed.")
       return
     }
-    await onSave({ kind, value: { id, primary: values.fn.trim(), secondary: values.date, detail: values.work.trim(), status: values.reportStatus, customer: job.customer, staffId: currentStaffId || job.staffIds?.[0], reference: `IR-${new Date().getFullYear()}-${id.slice(0, 8).toUpperCase()}`, staffName: staff.find((member) => member.id === currentStaffId)?.name || staff.find((member) => job.staffIds?.includes(member.id))?.name, installationDate: values.installationDate, materialsUsed: values.materialsUsed.trim(), challenges: values.challenges.trim(), remarks: values.remarks.trim(), createdAt: new Date(`${values.date}T00:00:00`).toISOString() } })
+    await onSave({ kind, value: { id, primary: values.fn.trim(), secondary: values.date, detail: values.work.trim(), status: values.reportStatus, customer: job.customer, staffId: currentStaffId || job.staffIds?.[0], reference: `IR-${new Date().getFullYear()}-${id.slice(0, 8).toUpperCase()}`, staffName: staff.find((member) => member.id === currentStaffId)?.name || staff.find((member) => job.staffIds?.includes(member.id))?.name, materialsUsed: values.materialsUsed.trim(), challenges: values.challenges.trim(), remarks: values.remarks.trim(), createdAt: new Date(`${values.date}T00:00:00`).toISOString() } })
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save this record.")
     } finally {
@@ -274,7 +276,7 @@ export function CreateRecordDialog({
               <div className="form-grid"><Field label="FN / Job reference" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="e.g. 2026-0142" /><Field label="Customer name" value={values.customer} onChange={(value) => update("customer", value)} required placeholder="Full name" /></div>
               <div className="form-grid"><Field label="Customer phone" value={values.phone} onChange={(value) => update("phone", value)} placeholder="Optional" /><Field label="Installation type" value={values.type} onChange={(value) => update("type", value)} placeholder="e.g. Solar installation" /></div>
               <Field label="Installation location" value={values.location} onChange={(value) => update("location", value)} placeholder="Customer address or site" />
-              <div className="form-grid"><fieldset className="field-label min-w-0"><legend className="field-label-copy">Assigned staff</legend><div className="grid max-h-32 grid-cols-1 gap-1.5 overflow-y-auto rounded border border-[#E3E4DD] bg-white p-2">{staff.filter((member) => member.status === "Active").map((member) => { const selected = values.staffIds.split(",").includes(member.id); return <label key={member.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1.5 text-[10px] font-medium text-[#4A514D] hover:bg-[#F7F6F1]"><input type="checkbox" checked={selected} onChange={(event) => { const ids = new Set(values.staffIds.split(",").filter(Boolean)); if (event.target.checked) ids.add(member.id); else ids.delete(member.id); update("staffIds", [...ids].join(",")) }} />{member.name}<span className="ml-auto text-[#8A908C]">{member.staffId}</span></label>})}{staff.filter((member) => member.status === "Active").length === 0 && <p className="px-1 py-2 text-[10px] font-normal text-[#858C87]">Add active staff members first, or leave this job unassigned.</p>}</div><span className="text-[9px] font-normal text-[#858C87]">Select one or more staff members.</span></fieldset><Field label="Scheduled date" type="date" value={values.scheduledDate} onChange={(value) => update("scheduledDate", value)} /></div>
+              <div className="form-grid"><AssignedStaffField staff={staff} value={values.staffIds} onChange={(value) => update("staffIds", value)} /><Field label="Scheduled date" type="date" value={values.scheduledDate} onChange={(value) => update("scheduledDate", value)} /></div>
               <div className="form-grid"><SelectField label="Job status" value={values.status} onChange={(value) => update("status", value)} options={["Pending", "Assigned", "In Progress", "Completed", "On Hold", "Cancelled"]} /><SelectField label="Payment status" value={values.paymentStatus} onChange={(value) => update("paymentStatus", value)} options={["Not recorded", "Unpaid", "Partially Paid", "Paid"]} /></div>
               <Field label="Staff amount due (NGN)" type="number" value={values.paymentAmount} onChange={(value) => update("paymentAmount", value)} placeholder="Optional" min="0.01" step="0.01" />
               <p className="form-hint">A completed job does not automatically mean the assigned staff has been paid.</p>
@@ -285,10 +287,9 @@ export function CreateRecordDialog({
               <div className="form-grid"><Field label="Staff ID" value={values.staffId} onChange={(value) => update("staffId", value)} placeholder="Generated if left blank" /><Field label="Department" value={values.department} onChange={(value) => update("department", value)} required /></div>
               <div className="form-grid"><Field label="Job title" value={values.jobTitle} onChange={(value) => update("jobTitle", value)} required /><Field label="Employment date" type="date" value={values.employmentDate} onChange={(value) => update("employmentDate", value)} required /></div>
               <div className="form-grid"><SelectField label="Primary role" value={values.role} onChange={(value) => update("role", value)} options={[...staffRoles]} /><SelectField label="Account status" value={values.status} onChange={(value) => update("status", value)} options={["Pending activation", "Active", "Suspended"]} /></div>
-              <Field label="Sign-in password" type="password" value={values.password} onChange={(value) => update("password", value)} required placeholder="At least 12 characters" />
-              <Field label="Assigned supervisor" value={values.supervisor} onChange={(value) => update("supervisor", value)} placeholder="Optional display name" />
+              <StaffSelect id="new-staff-supervisor" label="Assigned supervisor" value={values.supervisorId} onChange={(value) => { update("supervisorId", value); update("supervisor", staff.find((member) => member.id === value)?.name ?? "") }} staff={staff.filter((member) => member.status === "Active")} allowEmpty emptyLabel="No supervisor" />
               <TextField label="Residential address" value={values.address} onChange={(value) => update("address", value)} placeholder="Optional" />
-              <div className="form-note"><strong>{values.role}</strong><span> {roleDescriptions[values.role as StaffRecord["role"]]} The password is how this person signs in. Invitations are not sent.</span></div>
+              <div className="form-note"><strong>{values.role}</strong><span> {roleDescriptions[values.role as StaffRecord["role"]]} A temporary password is emailed. There is no public sign-up.</span></div>
             </>}
             {kind === "material" && <>
               <div className="form-grid"><Field label="Material name" value={values.name} onChange={(value) => update("name", value)} required placeholder="e.g. Electrical cable" /><Field label="Material code / SKU" value={values.code} onChange={(value) => update("code", value)} placeholder="Optional" /></div>
@@ -297,13 +298,13 @@ export function CreateRecordDialog({
               <div className="form-note"><strong>Starting balance</strong><span> Record received stock separately to preserve the movement history.</span></div>
             </>}
             {kind === "usage" && <>
-              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><Field label="Material used" value={values.material} onChange={(value) => update("material", value)} required placeholder="Material name" /></div>
+              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><MaterialSelect id="usage-material" label="Material used" value={values.materialId} onChange={(value) => { const material = materials.find((entry) => entry.id === value); update("materialId", value); update("material", material?.name ?? ""); update("unit", material?.unit ?? "") }} materials={materials.filter((material) => material.active)} emptyLabel="Select a material" required /></div>
               <div className="form-grid"><Field label="Quantity" type="number" min="0.01" step="any" value={values.quantity} onChange={(value) => update("quantity", value)} required placeholder="0" /><Field label="Unit" value={values.unit} onChange={(value) => update("unit", value)} required placeholder="e.g. metres, units" /></div>
               <Field label="Usage date" type="date" value={values.date} onChange={(value) => update("date", value)} required />
               <div className="form-note"><strong>Usage record</strong><span> This is separate from damaged or returned material; no physical stock balance is assumed.</span></div>
             </>}
             {kind === "damage" && <>
-              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><Field label="Material damaged" value={values.material} onChange={(value) => update("material", value)} required placeholder="Material name" /></div>
+              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><MaterialSelect id="damage-material" label="Material damaged" value={values.materialId} onChange={(value) => { const material = materials.find((entry) => entry.id === value); update("materialId", value); update("material", material?.name ?? ""); update("unit", material?.unit ?? "") }} materials={materials.filter((material) => material.active)} emptyLabel="Select a material" required /></div>
               <div className="form-grid"><Field label="Quantity" type="number" min="0.01" step="any" value={values.quantity} onChange={(value) => update("quantity", value)} required placeholder="0" /><Field label="Unit" value={values.unit} onChange={(value) => update("unit", value)} required placeholder="e.g. units" /></div>
               <SelectField label="Damage category" value={values.category} onChange={(value) => update("category", value)} options={["Accidental damage during installation", "Material defective before installation", "Material damaged during transportation", "Incorrect material supplied", "Material damaged during handling", "Environmental damage", "Other"]} />
               {values.category === "Other" && <Field label="Explain other damage category" value={values.otherCategory} onChange={(value) => update("otherCategory", value)} required placeholder="Required explanation" />}
@@ -312,15 +313,15 @@ export function CreateRecordDialog({
             </>}
             {kind === "payment" && <>
               <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><Field label="Amount paid (NGN)" type="number" min="0.01" step="0.01" value={values.amount} onChange={(value) => update("amount", value)} required placeholder="0.00" /></div>
-              {(() => { const job = jobs.find((entry) => entry.fn.toLowerCase() === values.fn.trim().toLowerCase()); const assignedNames = job?.staff.split(",").map((name) => name.trim().toLowerCase()) ?? []; const assignedStaff = staff.filter((member) => member.status === "Active" && (job?.staffIds?.includes(member.id) || assignedNames.includes(member.name.toLowerCase()))); return <label className="field-label" htmlFor="payment-staff"><span className="field-label-copy"><span>Paid to staff</span><span className="field-required" aria-hidden="true">*</span></span><select id="payment-staff" className="field-input" value={values.paidStaffId} required onChange={(event) => update("paidStaffId", event.target.value)}><option value="">Select assigned staff</option>{assignedStaff.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.staffId}</option>)}</select></label> })()}
+              {(() => { const job = jobs.find((entry) => entry.fn.toLowerCase() === values.fn.trim().toLowerCase()); const assignedNames = job?.staff.split(",").map((name) => name.trim().toLowerCase()) ?? []; const assignedStaff = staff.filter((member) => member.status === "Active" && (job?.staffIds?.includes(member.id) || assignedNames.includes(member.name.toLowerCase()))); return <StaffSelect id="payment-staff" label="Paid to staff" value={values.paidStaffId} onChange={(value) => update("paidStaffId", value)} staff={assignedStaff} emptyLabel="Select assigned staff" required /> })()}
               <div className="form-grid"><Field label="Payment date" type="date" value={values.date} onChange={(value) => update("date", value)} required /><Field label="Payment reference" value={values.reference} onChange={(value) => update("reference", value)} placeholder="Optional" /></div>
               <Field label="Payment source" value={values.source} onChange={(value) => update("source", value)} placeholder="Bank transfer, cash, etc." />
               <div className="form-note"><strong>Staff payment</strong><span> The payment is linked to the selected staff member assigned to this job. Installation completion is tracked independently.</span></div>
             </>}
             {kind === "report" && <>
-              <div className="form-grid"><label className="field-label" htmlFor="report-job-fn"><span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span><select id="report-job-fn" className="field-input" value={values.fn} required onChange={(event) => update("fn", event.target.value)}><option value="">Select an assigned job</option>{jobs.filter((job) => job.status !== "Completed").map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}</select></label><Field label="Report date" type="date" value={values.date} onChange={(value) => update("date", value)} required /></div>
+              <div className="form-grid"><label className="field-label" htmlFor="report-job-fn"><span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span><select id="report-job-fn" className="field-input" value={values.fn} required onChange={(event) => update("fn", event.target.value)}><option value="">Select an assigned job</option>{jobs.filter((job) => job.status !== "Completed").map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}</select></label><label className="field-label" htmlFor="report-date"><span className="field-label-copy"><span>Report date</span></span><input id="report-date" className="field-input" value={new Date(`${values.date}T00:00:00`).toLocaleDateString("en-GB")} readOnly /></label></div>
               {jobs.find((job) => job.fn.toLowerCase() === values.fn.trim().toLowerCase())?.customer && <p className="-mt-2 text-[10px] text-[#737A75]">Customer: <strong className="font-semibold text-[#454D47]">{jobs.find((job) => job.fn.toLowerCase() === values.fn.trim().toLowerCase())?.customer}</strong></p>}
-              <div className="form-grid"><Field label="Installation date" type="date" value={values.installationDate} onChange={(value) => update("installationDate", value)} required /><SelectField label="Installation status" value={values.reportStatus} onChange={(value) => update("reportStatus", value)} options={["Not Started", "In Progress", "Completed", "Unable to Complete", "Requires Follow-up"]} /></div>
+              <SelectField label="Installation status" value={values.reportStatus} onChange={(value) => update("reportStatus", value)} options={["Not Started", "In Progress", "Completed", "Unable to Complete", "Requires Follow-up"]} />
               <TextField label="Work completed" value={values.work} onChange={(value) => update("work", value)} required placeholder="Summarise work performed" />
               <TextField label="Materials used and quantities" value={values.materialsUsed} onChange={(value) => update("materialsUsed", value)} placeholder="e.g. 12 m cable; 4 connectors" />
               <TextField label="Challenges encountered" value={values.challenges} onChange={(value) => update("challenges", value)} placeholder="Optional" />
@@ -336,6 +337,43 @@ export function CreateRecordDialog({
         </form>
       </section>
     </div>
+  )
+}
+
+function AssignedStaffField({ staff, value, onChange }: { staff: StaffRecord[]; value: string; onChange: (value: string) => void }) {
+  const selectedIds = value.split(",").filter(Boolean)
+  const selected = staff.filter((member) => selectedIds.includes(member.id))
+  const available = staff.filter((member) => member.status === "Active" && !selectedIds.includes(member.id))
+  return (
+    <fieldset className="field-label min-w-0">
+      <legend className="field-label-copy">Assigned staff</legend>
+      {selected.length > 0 && (
+        <div className="mb-1.5 flex flex-wrap gap-1.5">
+          {selected.map((member) => (
+            <button
+              key={member.id}
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E3E4DD] bg-white px-2 py-1 text-[10px] font-medium text-[#3B423E]"
+              onClick={() => onChange(selectedIds.filter((id) => id !== member.id).join(","))}
+            >
+              {member.name}
+              <span className="text-[#8A908C]" aria-hidden="true">×</span>
+              <span className="sr-only">Remove {member.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <StaffSelect
+        id="job-assigned-staff"
+        label="Assigned staff"
+        hideLabel
+        value=""
+        onChange={(id) => { if (id) onChange([...selectedIds, id].join(",")) }}
+        staff={available}
+        emptyLabel={available.length ? "Search staff to assign" : selected.length ? "All active staff assigned" : "Add active staff first"}
+      />
+      <span className="text-[9px] font-normal text-[#858C87]">Search and add one or more staff members.</span>
+    </fieldset>
   )
 }
 

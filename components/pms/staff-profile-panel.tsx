@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { X } from "lucide-react"
+import { api, errorMessage } from "@/lib/api"
 import type { SessionRecord } from "./create-record-dialog"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
 import type { DamageReport, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
@@ -73,6 +74,7 @@ export function StaffProfilePanel({
   payments,
   reports,
   embedded = false,
+  allowPasswordChange = false,
 }: {
   member: StaffRecord
   jobs: JobRecord[]
@@ -82,6 +84,7 @@ export function StaffProfilePanel({
   payments: SessionRecord[]
   reports: SessionRecord[]
   embedded?: boolean
+  allowPasswordChange?: boolean
 }) {
   const assignedJobs = jobs.filter((job) => job.staffIds?.includes(member.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === member.name.toLowerCase()))
   const memberMovements = movements.filter((movement) => movement.staffId === member.id)
@@ -146,16 +149,85 @@ export function StaffProfilePanel({
   )
   if (embedded) return body
   return (
-    <section className="surface-card overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
-        <div>
-          <p className="section-kicker">STAFF PROFILE</p>
-          <h3 className="mt-1 text-base font-semibold text-[#202623]">{member.name}</h3>
-          <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.department} · {member.role}</p>
+    <>
+      <section className="surface-card overflow-hidden">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
+          <div>
+            <p className="section-kicker">STAFF PROFILE</p>
+            <h3 className="mt-1 text-base font-semibold text-[#202623]">{member.name}</h3>
+            <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.department} · {member.role}</p>
+          </div>
+          <span className="status-badge" data-status={member.status}>{member.status}</span>
         </div>
-        <span className="status-badge" data-status={member.status}>{member.status}</span>
+        {body}
+      </section>
+      {allowPasswordChange ? <ChangePasswordForm /> : null}
+    </>
+  )
+}
+
+function ChangePasswordForm() {
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [pending, setPending] = useState(false)
+  const [feedback, setFeedback] = useState("")
+  const [error, setError] = useState("")
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFeedback("")
+    setError("")
+    if (newPassword !== confirmPassword) {
+      setError("New password and confirmation do not match.")
+      return
+    }
+    if (newPassword.length < 6) {
+      setError("Use a new password of at least 6 characters.")
+      return
+    }
+    setPending(true)
+    try {
+      const result = await api<{ message: string }>("/me/password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      setCurrentPassword("")
+      setNewPassword("")
+      setConfirmPassword("")
+      setFeedback(result.message)
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section className="surface-card overflow-hidden">
+      <div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
+        <h3 className="text-sm font-semibold text-[#202623]">Sign-in password</h3>
+        <p className="mt-1 text-[11px] text-[#838A85]">Change the password you use to sign in to this workspace.</p>
       </div>
-      {body}
+      <form onSubmit={submit} className="px-5 py-5 sm:px-6">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="field-label">
+            <span className="field-label-copy">Current password</span>
+            <input className="field-input" type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+          </label>
+          <label className="field-label">
+            <span className="field-label-copy">New password</span>
+            <input className="field-input" type="password" autoComplete="new-password" required minLength={6} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+          </label>
+          <label className="field-label">
+            <span className="field-label-copy">Confirm new password</span>
+            <input className="field-input" type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+          </label>
+        </div>
+        {error ? <p role="alert" className="mt-3 text-[11px] text-[#A44323]">{error}</p> : null}
+        {feedback ? <p role="status" className="mt-3 text-[11px] text-[#2F6B45]">{feedback}</p> : null}
+        <button type="submit" disabled={pending} className="button-primary mt-4 !min-h-9 disabled:opacity-70">{pending ? "Saving…" : "Update password"}</button>
+      </form>
     </section>
   )
 }

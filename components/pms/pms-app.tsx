@@ -1,16 +1,17 @@
 "use client"
 
 import { Bell, Menu, Search, X } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { CreateRecordDialog, type RecordKind, type RecordSave, type ReportStatus, type SessionRecord } from "./create-record-dialog"
 import { StaffDialog } from "./staff-dialog"
 import { can } from "@/lib/permissions"
-import { Sidebar, canOpenPage, type PageKey } from "./sidebar"
+import { Sidebar, canOpenPage, isPageKey, type PageKey } from "./sidebar"
 import { AccountMenu } from "./account-menu"
 import { Dashboard } from "./dashboard"
 import { InstallerJobReports } from "./installer-job-reports"
 import { NewJobReportDialog, type JobReportSource, type NewJobReportSave } from "./new-job-report-dialog"
+import { ActivityLog, type ActivityEvent } from "./activity-log"
 import { InstallerWorkspace } from "./installer-workspace"
 import { JobsView } from "./jobs-view"
 import { ModuleView } from "./module-view"
@@ -22,7 +23,7 @@ import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
 import { clearToken, getToken, type AuthUser } from "@/lib/auth"
 import { newId } from "@/lib/utils"
-import { buildWorkspaceNotices, loadReadNoticeIds, persistReadNoticeIds } from "@/lib/workspace-notices"
+import { mapNotifications, type ApiNotification, type WorkspaceNotice } from "@/lib/workspace-notices"
 import {
   mapMaterial,
   mapPayment,
@@ -53,11 +54,25 @@ const pageLabels: Record<PageKey, string> = {
   reports: "Reports & analytics",
   imports: "Import Centre",
   notifications: "Notifications",
+  activity: "Activity log",
   settings: "Settings",
+}
+
+function pageHref(page: PageKey) {
+  return page === "overview" ? "/" : `/${page}`
+}
+
+function pageFromLocation(pathname: string, search = ""): PageKey {
+  const fromQuery = new URLSearchParams(search).get("view")
+  if (isPageKey(fromQuery)) return fromQuery
+  const segment = pathname.replace(/^\//, "").split("/")[0]
+  if (!segment) return "overview"
+  return isPageKey(segment) ? segment : "overview"
 }
 
 export function PmsApp() {
   const router = useRouter()
+  const pathname = usePathname()
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loadError, setLoadError] = useState("")
   const [bootError, setBootError] = useState("")
@@ -80,7 +95,8 @@ export function PmsApp() {
   const [damageReports, setDamageReports] = useState<DamageReport[]>([])
   const [payments, setPayments] = useState<SessionRecord[]>([])
   const [reports, setReports] = useState<SessionRecord[]>([])
-  const [readNoticeIds, setReadNoticeIds] = useState<Set<string>>(new Set())
+  const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>([])
+  const [notices, setNotices] = useState<WorkspaceNotice[]>([])
 
   const isFieldScoped = Boolean(user && !can(user, "staff.view"))
   const isFieldOverview = Boolean(user && can(user, "reports.create") && !can(user, "jobs.manage"))
@@ -99,14 +115,13 @@ export function PmsApp() {
   const visibleReports = useMemo(() => reports.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, reports])
   const visiblePayments = useMemo(() => payments.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, payments])
   const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
-  const notices = useMemo(() => buildWorkspaceNotices({ jobs: visibleJobs, damageReports: visibleDamageReports, payments: visiblePayments, reports: visibleReports }), [visibleDamageReports, visibleJobs, visiblePayments, visibleReports])
-  const unreadNoticeCount = notices.filter((notice) => !readNoticeIds.has(notice.id)).length
+  const unreadNoticeCount = notices.filter((notice) => !notice.readAt).length
   const materialUsage = useMemo(() => usagesFromMovements(movements), [movements])
   const visibleMaterialUsage = useMemo(() => materialUsage.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, materialUsage])
   const materials = useMemo(() => catalog.map((item) => ({ id: item.id, primary: item.name, secondary: item.code || "No code", detail: item.unit, status: item.active ? "Active" : "Inactive", createdAt: item.createdAt })), [catalog])
 
   const reload = useCallback(async () => {
-    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports] = await Promise.all([
+    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices] = await Promise.all([
       tryGet<ApiJob[]>("/jobs", []),
       tryGet<ApiStaff[]>("/staff", []),
       tryGet<ApiMaterial[]>("/materials", []),
@@ -114,6 +129,8 @@ export function PmsApp() {
       tryGet<ApiDamage[]>("/damage-reports", []),
       tryGet<ApiPayment[]>("/payments", []),
       tryGet<ApiReport[]>("/reports", []),
+      tryGet<ActivityEvent[]>("/activity", []),
+      tryGet<ApiNotification[]>("/notifications", []),
     ])
     const mappedStaff = nextStaff.map((member) => mapStaff(member, nextStaff))
     setJobs(nextJobs)
@@ -123,6 +140,8 @@ export function PmsApp() {
     setDamageReports(nextDamage)
     setPayments(nextPayments.map(mapPayment))
     setReports(nextReports.map(mapReport))
+    setActivityEvents(nextActivity)
+    setNotices(mapNotifications(nextNotices))
   }, [])
 
   useEffect(() => {
@@ -135,7 +154,14 @@ export function PmsApp() {
       try {
         const me = await api<AuthUser>("/me")
         if (cancelled) return
+        const page = pageFromLocation(window.location.pathname, window.location.search)
+        const allowed = canOpenPage(me, page) ? page : "overview"
         setUser(me)
+        setActivePage(allowed)
+        const href = pageHref(allowed)
+        if (window.location.pathname !== href || window.location.search) {
+          router.replace(href)
+        }
         await reload()
       } catch (error) {
         if (cancelled) return
@@ -152,32 +178,40 @@ export function PmsApp() {
   }, [reload, router])
 
   useEffect(() => {
-    if (!user?.id) return
-    setReadNoticeIds(loadReadNoticeIds(user.id))
-  }, [user?.id])
+    if (!user) return
+    const page = pageFromLocation(pathname, typeof window === "undefined" ? "" : window.location.search)
+    if (canOpenPage(user, page)) {
+      setActivePage(page)
+      return
+    }
+    setActivePage("overview")
+    if (pathname !== "/") router.replace("/")
+  }, [pathname, router, user])
 
   function openPage(page: PageKey) {
-    if (!canOpenPage(user, page)) return
+    if (user && !canOpenPage(user, page)) return
     setActivePage(page)
+    const href = pageHref(page)
+    if (pathname !== href) router.push(href)
     setSearch("")
+    setMobileMenuOpen(false)
   }
 
-  function markNoticeRead(id: string) {
-    if (!user) return
-    setReadNoticeIds((current) => {
-      if (current.has(id)) return current
-      const next = new Set(current)
-      next.add(id)
-      persistReadNoticeIds(user.id, next)
-      return next
-    })
+  async function markNoticeRead(id: string) {
+    const current = notices.find((notice) => notice.id === id)
+    if (!current || current.readAt) return
+    const updated = await api<ApiNotification>(`/notifications/${id}/read`, { method: "PATCH" })
+    setNotices((rows) =>
+      rows.map((notice) =>
+        notice.id === id ? { ...notice, readAt: updated.readAt } : notice,
+      ),
+    )
   }
 
-  function markAllNoticesRead() {
-    if (!user) return
-    const next = new Set(notices.map((notice) => notice.id))
-    persistReadNoticeIds(user.id, next)
-    setReadNoticeIds(next)
+  async function markAllNoticesRead() {
+    if (!notices.some((notice) => !notice.readAt)) return
+    const rows = await api<ApiNotification[]>("/notifications/read-all", { method: "POST" })
+    setNotices(mapNotifications(rows))
   }
 
   async function saveRecord(record: RecordSave) {
@@ -212,7 +246,7 @@ export function PmsApp() {
             department: record.value.department,
             jobTitle: record.value.jobTitle,
             employmentDate: record.value.employmentDate,
-            password: record.password,
+            password: record.password || undefined,
             status: record.value.status,
             permissions: record.value.permissions,
           }),
@@ -259,7 +293,6 @@ export function PmsApp() {
             jobId: job.id,
             staffId: record.value.staffId || (isInstallerView ? user?.id : job.staffIds?.[0]),
             status: record.value.status,
-            installationDate: record.value.installationDate,
             materialsUsed: record.value.materialsUsed,
             challenges: record.value.challenges,
             remarks: [record.value.detail, record.value.remarks].filter(Boolean).join("\n"),
@@ -304,7 +337,7 @@ export function PmsApp() {
 
   async function issueMaterials(input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) {
     try {
-      await api("/inventory/issuances", { method: "POST", body: JSON.stringify(input) })
+      await api("/inventory/issuances", { method: "POST", body: JSON.stringify({ ...input, fn: input.fn || undefined }) })
       await reload()
       return ""
     } catch (error) {
@@ -358,7 +391,6 @@ export function PmsApp() {
           jobId: job.id,
           staffId: user.id,
           status: input.status,
-          installationDate: input.installationDate,
           materialsUsed: input.materialsUsed,
           challenges: input.challenges,
           remarks: [input.work, input.remarks].filter(Boolean).join("\n"),
@@ -378,6 +410,7 @@ export function PmsApp() {
         body: JSON.stringify({
           ...input,
           staffId: isInstallerView ? user?.id : input.staffId,
+          fn: input.fn || undefined,
         }),
       })
       await reload()
@@ -394,6 +427,7 @@ export function PmsApp() {
         body: JSON.stringify({
           ...input,
           staffId: isInstallerView ? user?.id : input.staffId,
+          fn: input.fn || undefined,
         }),
       })
       await reload()
@@ -410,6 +444,7 @@ export function PmsApp() {
         body: JSON.stringify({
           ...input,
           staffId: isInstallerView ? user?.id : input.staffId,
+          fn: input.fn || undefined,
         }),
       })
       await reload()
@@ -447,11 +482,11 @@ export function PmsApp() {
 
   function onGlobalSearch(value: string) {
     setSearch(value)
-    if (value && activePage !== "jobs") setActivePage("jobs")
+    if (value && activePage !== "jobs") openPage("jobs")
   }
 
   function openConsume() {
-    setActivePage("returns")
+    openPage("returns")
     setInventoryLaunch("consume")
   }
 
@@ -564,6 +599,8 @@ export function PmsApp() {
             <JobsView jobs={visibleJobs} staff={isFieldScoped ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={can(user, "jobs.manage")} reports={visibleReports} onCreateReport={can(user, "reports.create") ? openWorkReport : undefined} />
           ) : activePage === "imports" ? (
             <ImportWorkspace jobs={jobs} staff={staff} payments={payments} />
+          ) : activePage === "activity" ? (
+            <ActivityLog events={activityEvents} />
           ) : ["materials", "issuance", "returns", "damage", "ledger"].includes(activePage) ? (
             <InventoryWorkspace
               page={activePage as "materials" | "issuance" | "returns" | "damage" | "ledger"}
@@ -624,7 +661,6 @@ export function PmsApp() {
               viewer={activeInstaller}
               showCompanySettings={can(user, "settings.company")}
               notices={notices}
-              readNoticeIds={readNoticeIds}
               onMarkNoticeRead={markNoticeRead}
               onMarkAllNoticesRead={markAllNoticesRead}
             />
@@ -634,7 +670,7 @@ export function PmsApp() {
         </main>
       </div>
 
-      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} currentStaffId={user.id} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
+      {dialogKind && <CreateRecordDialog kind={dialogKind} jobs={isInstallerView ? visibleJobs : jobs} staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff} materials={catalog} currentStaffId={user.id} onClose={() => setDialogKind(null)} onSave={saveRecord} />}
       {jobReportOpen && (
         <NewJobReportDialog
           key={`${jobReportSource}-${reportJobFn}-${reportInitialStatus}`}
@@ -652,6 +688,7 @@ export function PmsApp() {
       {staffDialog !== undefined && (
         <StaffDialog
           member={staffDialog}
+          staff={staff}
           editor={user}
           onClose={() => setStaffDialog(undefined)}
           onSave={async ({ member, password, permissions }) => {
@@ -668,7 +705,8 @@ export function PmsApp() {
                   department: member.department,
                   jobTitle: member.jobTitle,
                   employmentDate: member.employmentDate,
-                  password,
+                  supervisorId: member.supervisorId || null,
+                  password: password || undefined,
                   status: member.status,
                   permissions,
                 }),
@@ -686,7 +724,7 @@ export function PmsApp() {
                   department: member.department,
                   jobTitle: member.jobTitle,
                   employmentDate: member.employmentDate,
-                  password,
+                  supervisorId: member.supervisorId || undefined,
                   status: member.status,
                   permissions,
                 }),

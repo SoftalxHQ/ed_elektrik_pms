@@ -4,6 +4,7 @@ import { ArrowDownWideNarrow, BriefcaseBusiness, Download, Plus, Search, Sliders
 import { useEffect, useMemo, useState } from "react"
 import type { JobRecord, JobStatus } from "./types"
 import type { ReportStatus, SessionRecord } from "./create-record-dialog"
+import { StaffSelect } from "./staff-select"
 
 const statuses: JobStatus[] = ["Pending", "Assigned", "In Progress", "Completed", "On Hold", "Cancelled"]
 
@@ -77,8 +78,16 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="job-status-filter">Filter by job status</label>
           <select id="job-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="filter-select"><option>All statuses</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select>
-          <label className="sr-only" htmlFor="staff-filter">Filter by staff</label>
-          <select id="staff-filter" value={staffFilter} onChange={(event) => setStaffFilter(event.target.value)} className="filter-select"><option>All staff</option><option value="">Unassigned</option>{staff.map((name) => <option key={name}>{name}</option>)}</select>
+          <StaffSelect
+            id="staff-filter"
+            label="Filter by staff"
+            hideLabel
+            compact
+            value={staffFilter === "" ? "__unassigned__" : staffFilter}
+            onChange={(value) => setStaffFilter(value === "__unassigned__" ? "" : value)}
+            staff={[{ id: "All staff", name: "All staff" }, { id: "__unassigned__", name: "Unassigned" }, ...staff.map((name) => ({ id: name, name }))]}
+            emptyLabel="All staff"
+          />
           <label className="sr-only" htmlFor="payment-status-filter">Filter by payment status</label>
           <select id="payment-status-filter" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)} className="filter-select"><option>All payments</option><option>Not recorded</option><option>Unpaid</option><option>Partially Paid</option><option>Paid</option></select>
           <span className="ml-1 hidden items-center gap-1.5 text-[11px] text-[#8A908C] md:inline-flex"><SlidersHorizontal size={13} /> Filters apply to listed jobs</span>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Plus, Trash2, X } from "lucide-react"
 import { findJobByFn } from "@/lib/job-fn"
+import { MaterialSelect } from "./material-select"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
 import type { ReportStatus } from "./create-record-dialog"
 import type { JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
@@ -17,7 +18,6 @@ export type JobReportSource = "existing" | "new"
 export type NewJobReportSave = {
   jobFn: string
   status: ReportStatus
-  installationDate: string
   work: string
   challenges: string
   remarks: string
@@ -63,8 +63,6 @@ export function NewJobReportDialog({
   const [location, setLocation] = useState("")
   const [type, setType] = useState("")
   const [scheduledDate, setScheduledDate] = useState(today)
-  const [date, setDate] = useState(today)
-  const [installationDate, setInstallationDate] = useState(today)
   const [status, setStatus] = useState<ReportStatus>(initialStatus)
   const [work, setWork] = useState("")
   const [challenges, setChallenges] = useState("")
@@ -135,7 +133,6 @@ export function NewJobReportDialog({
       const result = await onSave({
         jobFn: fn.trim(),
         status,
-        installationDate,
         work: work.trim(),
         challenges: challenges.trim(),
         remarks: remarks.trim(),
@@ -216,29 +213,32 @@ export function NewJobReportDialog({
               <input id="new-report-assignee" className="field-input" value={member ? `${member.name} · ${member.staffId}` : ""} readOnly />
             </label>
             <div className="form-grid">
-              <Field label="Report date" type="date" value={date} onChange={setDate} required />
-              <Field label="Installation date" type="date" value={installationDate} onChange={setInstallationDate} required />
-            </div>
-            <label className="field-label" htmlFor="new-report-status">
+              <label className="field-label" htmlFor="new-report-date">
+                <span className="field-label-copy"><span>Report date</span></span>
+                <input id="new-report-date" className="field-input" value={new Date(`${today}T00:00:00`).toLocaleDateString("en-GB")} readOnly />
+              </label>
+              <label className="field-label" htmlFor="new-report-status">
               <span className="field-label-copy"><span>Installation status</span></span>
               <select id="new-report-status" className="field-input" value={status} onChange={(event) => setStatus(event.target.value as ReportStatus)}>
                 {reportStatuses.map((option) => <option key={option}>{option}</option>)}
               </select>
             </label>
+            </div>
             <TextArea label="Work completed" value={work} onChange={setWork} required placeholder="Summarise work performed" />
             {rows.map((row, index) => (
               <div key={index} className="form-grid items-end">
-                <label className="field-label" htmlFor={`new-report-material-${index}`}>
-                  <span className="field-label-copy"><span>Material {index + 1}</span><span className="field-required" aria-hidden="true">*</span></span>
-                  <select id={`new-report-material-${index}`} className="field-input" value={row.materialId} required onChange={(event) => updateRow(index, "materialId", event.target.value)}>
-                    <option value="">Select an option</option>
-                    {activeMaterials.map((material) => (
-                      <option key={material.id} value={material.id}>
-                        {material.name} ({material.unit}) · in custody {formatQuantity(custodyByMaterial[material.id] ?? 0, material.unit)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <MaterialSelect
+                  id={`new-report-material-${index}`}
+                  label={`Material ${index + 1}`}
+                  value={row.materialId}
+                  onChange={(value) => updateRow(index, "materialId", value)}
+                  materials={activeMaterials.map((material) => ({
+                    ...material,
+                    hint: `in custody ${formatQuantity(custodyByMaterial[material.id] ?? 0, material.unit)}`,
+                  }))}
+                  emptyLabel="Select a material"
+                  required
+                />
                 <div className="flex items-end gap-2">
                   <label className="field-label min-w-0 flex-1" htmlFor={`new-report-qty-${index}`}>
                     <span className="field-label-copy"><span>Quantity</span><span className="field-required" aria-hidden="true">*</span></span>

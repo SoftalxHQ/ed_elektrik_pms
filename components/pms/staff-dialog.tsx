@@ -10,15 +10,18 @@ import {
   sanitizePermissions,
   type PermissionKey,
 } from "@/lib/permissions"
+import { StaffSelect } from "./staff-select"
 import { roleDescriptions, staffRoles, type StaffRecord } from "./types"
 
 export function StaffDialog({
   member,
+  staff,
   editor,
   onClose,
   onSave,
 }: {
   member?: StaffRecord | null
+  staff: StaffRecord[]
   editor: { id: string; permissions?: string[]; role: string }
   onClose: () => void
   onSave: (input: {
@@ -43,7 +46,7 @@ export function StaffDialog({
   const [role, setRole] = useState<StaffRecord["role"]>(member?.role ?? "Installation Staff")
   const [status, setStatus] = useState<StaffRecord["status"]>(member?.status ?? "Active")
   const [password, setPassword] = useState("")
-  const [supervisor, setSupervisor] = useState(member?.supervisor ?? "")
+  const [supervisorId, setSupervisorId] = useState(member?.supervisorId ?? "")
   const [address, setAddress] = useState(member?.address ?? "")
   const [permissions, setPermissions] = useState<PermissionKey[]>(
     member?.permissions?.length ? sanitizePermissions(member.permissions) : defaultsForRole(member?.role ?? "Installation Staff"),
@@ -79,8 +82,8 @@ export function StaffDialog({
     setSaving(true)
     setError("")
     try {
-      if (!isEdit && password.length < 12) {
-        setError("Password must be at least 12 characters.")
+      if (isEdit && password && password.length < 6) {
+        setError("Password must be at least 6 characters.")
         return
       }
       const value: StaffRecord = {
@@ -94,12 +97,13 @@ export function StaffDialog({
         department: department.trim(),
         jobTitle: jobTitle.trim(),
         employmentDate,
-        supervisor: supervisor.trim(),
+        supervisor: staff.find((entry) => entry.id === supervisorId)?.name ?? "",
+        supervisorId: supervisorId || undefined,
         status,
         permissions,
         createdAt: member?.createdAt ?? new Date().toISOString(),
       }
-      await onSave({ member: value, password: isEdit ? password || undefined : password, permissions })
+      await onSave({ member: value, password: password || undefined, permissions })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save this staff member.")
     } finally {
@@ -157,14 +161,22 @@ export function StaffDialog({
                     </select>
                   </label>
                 </div>
-                {!isEdit && <Field label="Sign-in password" type="password" value={password} onChange={setPassword} required placeholder="At least 12 characters" />}
                 {isEdit && <Field label="Reset password" type="password" value={password} onChange={setPassword} placeholder="Leave blank to keep current password" />}
-                <Field label="Assigned supervisor" value={supervisor} onChange={setSupervisor} placeholder="Optional display name" />
+                {!isEdit && <p className="form-hint">A temporary password is emailed to this person. There is no public sign-up.</p>}
+                <StaffSelect
+                  id="staff-supervisor"
+                  label="Assigned supervisor"
+                  value={supervisorId}
+                  onChange={setSupervisorId}
+                  staff={staff.filter((entry) => entry.id !== member?.id)}
+                  emptyLabel="Not assigned"
+                  allowEmpty
+                />
                 <label className="field-label">
                   <span className="field-label-copy">Residential address</span>
                   <textarea className="field-input min-h-20" value={address} onChange={(event) => setAddress(event.target.value)} />
                 </label>
-                <div className="form-note"><strong>{role}</strong><span> {roleDescriptions[role]} Changing primary role reloads the default permission set.</span></div>
+                <div className="form-note"><strong>{role}</strong><span> {roleDescriptions[role]} {isEdit ? "Changing primary role reloads the default permission set." : "Sign-in details are sent to their email."}</span></div>
               </>
             )}
             {tab === "permissions" && (
