@@ -5,6 +5,7 @@ import { X } from "lucide-react"
 import { newId } from "@/lib/utils"
 import { defaultCompanySettings } from "@/lib/company-settings"
 import { measurementUnits } from "@/lib/measurement-units"
+import { InstallationTypeSelect } from "./installation-type-select"
 import { MaterialSelect } from "./material-select"
 import { SearchableSelect } from "./searchable-select"
 import { StaffSelect } from "./staff-select"
@@ -27,6 +28,7 @@ export interface SessionRecord {
   paymentDate?: string
   paymentSource?: string
   staffName?: string
+  jobId?: string
   installationDate?: string
   materialsUsed?: string
   challenges?: string
@@ -284,7 +286,7 @@ export function CreateRecordDialog({
             {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
             {kind === "job" && <>
               <div className="form-grid"><Field label="FN / Job reference" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="e.g. 2026-0142" /><Field label="Customer name" value={values.customer} onChange={(value) => update("customer", value)} required placeholder="Full name" /></div>
-              <div className="form-grid"><Field label="Customer phone" value={values.phone} onChange={(value) => update("phone", value)} placeholder="Optional" /><Field label="Installation type" value={values.type} onChange={(value) => update("type", value)} placeholder="e.g. Solar installation" /></div>
+              <div className="form-grid"><Field label="Customer phone" value={values.phone} onChange={(value) => update("phone", value)} placeholder="Optional" /><InstallationTypeSelect id="job-installation-type" value={values.type} onChange={(value) => update("type", value)} extraTypes={jobs.map((job) => job.type)} required /></div>
               <Field label="Installation location" value={values.location} onChange={(value) => update("location", value)} placeholder="Customer address or site" />
               <div className="form-grid"><AssignedStaffField staff={staff} value={values.staffIds} onChange={(value) => update("staffIds", value)} /><Field label="Scheduled date" type="date" value={values.scheduledDate} onChange={(value) => update("scheduledDate", value)} /></div>
               <div className="form-grid"><SelectField label="Job status" value={values.status} onChange={(value) => update("status", value)} options={["Pending", "Assigned", "In Progress", "Completed", "On Hold", "Cancelled"]} /><SelectField label="Payment status" value={values.paymentStatus} onChange={(value) => update("paymentStatus", value)} options={["Not recorded", "Unpaid", "Partially Paid", "Paid"]} /></div>

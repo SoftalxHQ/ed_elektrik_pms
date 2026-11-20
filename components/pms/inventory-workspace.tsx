@@ -20,7 +20,7 @@ interface InventoryWorkspaceProps {
   movements: StockMovement[]
   damageReports: DamageReport[]
   onCreateMaterial: () => void
-  onReceive: (input: { materialId: string; quantity: number; notes: string }) => string | Promise<string>
+  onReceive: (input: { notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
   onIssue: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
   onTransfer: (input: { fromStaffId: string; toStaffId: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
   onConsume: (input: { staffId: string; fn: string; notes: string; items: { materialId: string; quantity: number }[] }) => string | Promise<string>
@@ -159,9 +159,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
     setError("")
     try {
       let result = ""
-      if (dialog === "receive") {
-        result = await onReceive({ materialId: rows[0]?.materialId ?? "", quantity: Number(rows[0]?.quantity), notes: notes.trim() })
-      } else if (dialog === "issue" || dialog === "consume" || dialog === "return" || dialog === "transfer") {
+      if (dialog === "receive" || dialog === "issue" || dialog === "consume" || dialog === "return" || dialog === "transfer") {
         const items = rows.map((row) => ({ materialId: row.materialId, quantity: Number(row.quantity) }))
         if (!items.length || items.some((item) => !item.materialId || !Number.isFinite(item.quantity) || item.quantity <= 0)) {
           submittingRef.current = false
@@ -173,7 +171,9 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
           setSaving(false)
           return setError("Use one line per material; combine duplicate material quantities.")
         }
-        if (dialog === "transfer") {
+        if (dialog === "receive") {
+          result = await onReceive({ notes: notes.trim(), items })
+        } else if (dialog === "transfer") {
           if (!staffId || !toStaffId || staffId === toStaffId) {
             submittingRef.current = false
             setSaving(false)
@@ -399,8 +399,8 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
         {dialog !== "receive" && dialog !== "transfer" && <div className="form-grid"><StaffSelect label="Staff member" value={staffId} onChange={setStaffId} staff={activeStaff} emptyLabel="Select staff" required /><JobSelect label="Related installation FN" value={fn} onChange={setFn} jobs={jobs} allowEmpty emptyLabel="No related installation" /></div>}
         {dialog === "damage" ? <><MaterialSelect label="Material" value={rows[0]?.materialId ?? ""} onChange={(value) => updateRow(0, "materialId", value)} materials={materials.filter((material) => material.active).map((material) => ({ ...material, hint: `custody ${formatQuantity(getLocationBalance(movements, material.id, staffLocation(staffId)), material.unit)}` }))} emptyLabel="Select a material" required /><div className="form-grid"><Field label="Quantity reported" type="number" min="0.001" step="any" value={quantity} onChange={setQuantity} required /><Select label="Damage category" value={category} onChange={setCategory} options={[["Accidental damage during installation", "Accidental damage during installation"], ["Defective", "Material defective before installation"], ["Transportation", "Damaged during transportation"], ["Handling", "Material damaged during handling"], ["Other", "Other"]]} /></div><TextArea label="Explanation" value={explanation} onChange={setExplanation} required /><div className="form-note"><strong>Pending approval</strong><span> Submitting a report does not change warehouse stock or staff custody. Only an approved quantity is accounted for.</span></div></> : <>
           {rows.map((row, index) => <div key={index} className="form-grid items-end"><MaterialSelect label={`Material ${index + 1}`} value={row.materialId} onChange={(value) => updateRow(index, "materialId", value)} materials={materials.filter((material) => material.active).map((material) => ({ ...material, hint: dialog === "transfer" ? `custody ${formatQuantity(getLocationBalance(movements, material.id, staffLocation(staffId)), material.unit)}` : `warehouse ${formatQuantity(balances[material.id]?.warehouse ?? 0, material.unit)}` }))} emptyLabel="Select a material" required /><div className="flex items-end gap-2"><Field label="Quantity" type="number" min="0.001" step="any" value={row.quantity} onChange={(value) => updateRow(index, "quantity", value)} required /><button className="icon-button mb-0.5" type="button" aria-label={`Remove material line ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}><Trash2 size={15} /></button></div></div>)}
-          {dialog !== "receive" && <button type="button" className="button-secondary self-start !min-h-8 !text-[10px]" onClick={() => setRows((current) => [...current, { materialId: materials.find((material) => material.active && !current.some((row) => row.materialId === material.id))?.id ?? "", quantity: "" }])}><Plus size={13} /> Add material line</button>}
-          {dialog === "receive" && <div className="form-note"><strong>Stock receipt</strong><span> New stock is recorded into the warehouse as a traceable inbound movement.</span></div>}
+          <button type="button" className="button-secondary self-start !min-h-8 !text-[10px]" onClick={() => setRows((current) => [...current, { materialId: materials.find((material) => material.active && !current.some((row) => row.materialId === material.id))?.id ?? "", quantity: "" }])}><Plus size={13} /> Add material line</button>
+          {dialog === "receive" && <div className="form-note"><strong>Stock receipt</strong><span> Record one or more materials into the warehouse as a single inbound receipt.</span></div>}
           {dialog === "issue" && <div className="form-note"><strong>Issuance transfers custody</strong><span> Warehouse stock decreases and the selected staff member&apos;s balance increases.</span></div>}
           {dialog === "transfer" && <div className="form-note"><strong>Staff-to-staff transfer</strong><span> Custody moves from the sending staff member to the receiving staff member. Warehouse stock does not change.</span></div>}
           {dialog === "consume" && <div className="form-note"><strong>Daily job report usage</strong><span> Consumption reduces staff custody only. You can optionally tie the lines to an installation FN.</span></div>}

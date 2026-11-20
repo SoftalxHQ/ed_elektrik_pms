@@ -1,4 +1,29 @@
 export type JobStatus = "Pending" | "Assigned" | "In Progress" | "Completed" | "On Hold" | "Cancelled"
+
+export const installationTypes = [
+  { value: "Electrical installation", category: "Electrical" },
+  { value: "House wiring", category: "Electrical" },
+  { value: "DB / panel installation", category: "Electrical" },
+  { value: "Lighting installation", category: "Electrical" },
+  { value: "Earthing", category: "Electrical" },
+  { value: "Electrical maintenance", category: "Electrical" },
+  { value: "Electrical fault repair", category: "Electrical" },
+  { value: "Solar installation", category: "Solar" },
+  { value: "Inverter installation", category: "Solar" },
+  { value: "Battery backup", category: "Solar" },
+  { value: "Generator installation", category: "Power" },
+  { value: "Fibre / FTTH installation", category: "Fibre" },
+  { value: "ONT replacement", category: "Fibre" },
+  { value: "Drop replacement", category: "Fibre" },
+  { value: "CCTV installation", category: "Security" },
+  { value: "Relocation", category: "General" },
+  { value: "Reconnection", category: "General" },
+  { value: "Recovery", category: "General" },
+  { value: "Survey", category: "General" },
+  { value: "Maintenance", category: "General" },
+] as const
+
+export type InstallationType = (typeof installationTypes)[number]["value"]
 export type PaymentStatus = "Unpaid" | "Partially Paid" | "Paid"
 
 export const staffRoles = [
@@ -58,6 +83,7 @@ export interface StaffRecord {
   supervisorId?: string
   status: AccountStatus
   permissions?: string[]
+  payoutRateKobo?: number | null
   createdAt: string
 }
 

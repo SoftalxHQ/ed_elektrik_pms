@@ -14,7 +14,7 @@ export const defaultCompanySettings: CompanySettings = {
   name: "ED Elektriks",
   currency: "NGN",
   units: [...measurementUnits],
-  categories: ["Cable", "Conduit", "Accessories", "Protection", "General"],
+  categories: ["Drop cable", "Distribution cable", "ONT", "Patch cord", "Accessories", "Cable", "Conduit", "Protection", "General"],
 }
 
 export function formatMoney(amount: number, currency = "NGN") {

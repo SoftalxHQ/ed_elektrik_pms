@@ -11,6 +11,8 @@ import {
   type PermissionKey,
 } from "@/lib/permissions"
 import { StaffSelect } from "./staff-select"
+import { useCompanySettings } from "./company-settings-context"
+import { formatMoney } from "@/lib/company-settings"
 import { roleDescriptions, staffRoles, type StaffRecord } from "./types"
 
 export function StaffDialog({
@@ -39,7 +41,7 @@ export function StaffDialog({
   const [lastName, setLastName] = useState(member?.name.split(" ").slice(1).join(" ") ?? "")
   const [email, setEmail] = useState(member?.email ?? "")
   const [phone, setPhone] = useState(member?.phone ?? "")
-  const [staffId, setStaffId] = useState(member?.staffId ?? "")
+  const [staffId] = useState(member?.staffId ?? "")
   const [department, setDepartment] = useState(member?.department ?? "Operations")
   const [jobTitle, setJobTitle] = useState(member?.jobTitle ?? "Installation Staff")
   const [employmentDate, setEmploymentDate] = useState(member?.employmentDate || new Date().toISOString().slice(0, 10))
@@ -48,6 +50,10 @@ export function StaffDialog({
   const [password, setPassword] = useState("")
   const [supervisorId, setSupervisorId] = useState(member?.supervisorId ?? "")
   const [address, setAddress] = useState(member?.address ?? "")
+  const [payoutRate, setPayoutRate] = useState(member?.payoutRateKobo ? (member.payoutRateKobo / 100).toFixed(2) : "")
+  const company = useCompanySettings()
+  const parsedRate = Number(payoutRate)
+  const ratePreview = payoutRate.trim() && Number.isFinite(parsedRate) ? formatMoney(parsedRate, company.currency) : null
   const [permissions, setPermissions] = useState<PermissionKey[]>(
     member?.permissions?.length ? sanitizePermissions(member.permissions) : defaultsForRole(member?.role ?? "Installation Staff"),
   )
@@ -86,6 +92,12 @@ export function StaffDialog({
         setError("Password must be at least 6 characters.")
         return
       }
+      const rateText = payoutRate.trim()
+      const payoutRateKobo = rateText ? Math.round(Number(rateText) * 100) : null
+      if (rateText && (!Number.isFinite(payoutRateKobo) || (payoutRateKobo ?? 0) <= 0)) {
+        setError("Amount / rate must be greater than zero.")
+        return
+      }
       const value: StaffRecord = {
         id: member?.id ?? "",
         name: `${firstName.trim()} ${lastName.trim()}`.trim(),
@@ -101,6 +113,7 @@ export function StaffDialog({
         supervisorId: supervisorId || undefined,
         status,
         permissions,
+        payoutRateKobo,
         createdAt: member?.createdAt ?? new Date().toISOString(),
       }
       await onSave({ member: value, password: password || undefined, permissions })
@@ -139,13 +152,25 @@ export function StaffDialog({
                   <Field label="Phone number" value={phone} onChange={setPhone} />
                 </div>
                 <div className="form-grid">
-                  <Field label="Staff ID" value={staffId} onChange={setStaffId} placeholder="Generated if left blank" />
+                  <Field
+                    label="Staff ID"
+                    value={isEdit ? staffId : "Assigned automatically"}
+                    onChange={() => undefined}
+                    disabled
+                  />
                   <Field label="Department" value={department} onChange={setDepartment} required />
                 </div>
                 <div className="form-grid">
                   <Field label="Job title" value={jobTitle} onChange={setJobTitle} required />
                   <Field label="Employment date" type="date" value={employmentDate} onChange={setEmploymentDate} required />
                 </div>
+                <Field
+                  label={ratePreview ? `Amount / rate · ${ratePreview}` : `Amount / rate (${company.currency})`}
+                  type="number"
+                  value={payoutRate}
+                  onChange={setPayoutRate}
+                  placeholder={`Per-job payout in ${company.currency}`}
+                />
                 <div className="form-grid">
                   <label className="field-label">
                     <span className="field-label-copy">Primary role</span>
@@ -217,6 +242,7 @@ function Field({
   type = "text",
   required,
   placeholder,
+  disabled,
 }: {
   label: string
   value: string
@@ -224,6 +250,7 @@ function Field({
   type?: string
   required?: boolean
   placeholder?: string
+  disabled?: boolean
 }) {
   return (
     <label className="field-label">
@@ -231,7 +258,7 @@ function Field({
         <span>{label}</span>
         {required && <span className="field-required" aria-hidden="true">*</span>}
       </span>
-      <input className="field-input" type={type} value={value} required={required} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <input className="field-input disabled:bg-[#F7F6F1] disabled:text-[#737A75]" type={type} value={value} required={required} placeholder={placeholder} disabled={disabled} readOnly={disabled} onChange={(event) => onChange(event.target.value)} />
     </label>
   )
 }

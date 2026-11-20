@@ -13,6 +13,7 @@ export type ApiStaff = Omit<StaffRecord, "supervisor"> & {
   supervisorId?: string
   supervisorName?: string
   permissions?: string[]
+  payoutRateKobo?: number | null
   updatedAt?: string
 }
 export type ApiMovement = StockMovement
@@ -23,6 +24,7 @@ export type ApiPayment = {
   reference: string
   jobId: string
   fn: string
+  customer?: string
   staffId: string
   staffName: string
   amountKobo: number
@@ -30,6 +32,7 @@ export type ApiPayment = {
   paymentSource: string
   notes?: string
   createdAt: string
+  jobPaymentStatus?: string
 }
 
 export type ApiReport = {
@@ -83,6 +86,7 @@ export function mapStaff(staff: ApiStaff, directory: ApiStaff[] = []): StaffReco
     supervisorId: staff.supervisorId,
     status: staff.status,
     permissions: staff.permissions ?? [],
+    payoutRateKobo: staff.payoutRateKobo ?? null,
     createdAt: staff.createdAt,
   }
 }
@@ -107,14 +111,16 @@ export function mapPayment(payment: ApiPayment): SessionRecord {
     primary: payment.fn,
     secondary: payment.reference,
     detail: (payment.amountKobo / 100).toFixed(2),
-    status: "Recorded",
+    status: payment.jobPaymentStatus || "Recorded",
     createdAt: payment.createdAt,
     staffId: payment.staffId,
     staffName: payment.staffName,
+    customer: payment.customer,
     reference: payment.reference,
     amountKobo: payment.amountKobo,
     paymentDate: payment.paymentDate,
     paymentSource: payment.paymentSource,
+    jobId: payment.jobId,
   }
 }
 

@@ -31,6 +31,7 @@ export type PageKey =
   | "damage"
   | "ledger"
   | "payments"
+  | "payouts"
   | "reports"
   | "imports"
   | "notifications"
@@ -47,6 +48,7 @@ export const PAGE_KEYS: PageKey[] = [
   "damage",
   "ledger",
   "payments",
+  "payouts",
   "reports",
   "imports",
   "notifications",
@@ -76,6 +78,7 @@ const navigation = [
       { key: "damage", label: "Damage reports", icon: ShieldAlert },
       { key: "ledger", label: "Stock ledger", icon: ClipboardCheck },
       { key: "payments", label: "Payments", icon: Wallet },
+      { key: "payouts", label: "Pending payouts", icon: Wallet },
     ],
   },
     {
@@ -105,6 +108,7 @@ const pagePermission: Partial<Record<PageKey, PermissionKey | PermissionKey[]>> 
   damage: "damage.view",
   ledger: "inventory.ledger",
   payments: "payments.view",
+  payouts: "payments.create",
   reports: ["reports.view", "reports.create"],
   imports: "imports.view",
 }

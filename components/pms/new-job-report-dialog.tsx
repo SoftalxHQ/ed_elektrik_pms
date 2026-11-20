@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Plus, Trash2, X } from "lucide-react"
 import { findJobByFn } from "@/lib/job-fn"
+import { InstallationTypeSelect } from "./installation-type-select"
 import { MaterialSelect } from "./material-select"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
 import type { ReportStatus } from "./create-record-dialog"
@@ -193,7 +194,7 @@ export function NewJobReportDialog({
             <>
             <div className="form-grid">
               <label className="field-label" htmlFor="new-report-fn">
-                <span className="field-label-copy"><span>FN</span><span className="field-required" aria-hidden="true">*</span></span>
+                <span className="field-label-copy"><span>FN / Job number</span><span className="field-required" aria-hidden="true">*</span></span>
                 <input id="new-report-fn" className="field-input" value={fn} required placeholder="e.g. 2026-0142" autoComplete="off" onChange={(event) => { setFn(event.target.value); setError("") }} />
               </label>
               <label className="field-label" htmlFor="new-report-customer">
@@ -203,7 +204,13 @@ export function NewJobReportDialog({
             </div>
             <div className="form-grid">
               <Field label="Customer phone" value={phone} onChange={setPhone} />
-              <Field label="Installation type" value={type} onChange={setType} required />
+              <InstallationTypeSelect
+                id="new-report-installation-type"
+                value={type}
+                onChange={(value) => { setType(value); setError("") }}
+                extraTypes={jobs.map((job) => job.type)}
+                required
+              />
             </div>
             <Field label="Installation location" value={location} onChange={setLocation} required />
             <Field label="Scheduled date" type="date" value={scheduledDate} onChange={setScheduledDate} required />

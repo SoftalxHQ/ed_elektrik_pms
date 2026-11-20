@@ -84,7 +84,7 @@ function buildPreview(kind: ImportKind, rawRows: Record<string, unknown>[], jobs
   const seenPaymentRefs = new Set(payments.map((payment) => payment.secondary.trim().toLowerCase()).filter(Boolean))
   const stagedPaymentTotals = new Map<string, number>()
   return rawRows.map((row, index) => {
-    const fn = getCell(row, "FN", "File Number", "Job Reference").toUpperCase()
+    const fn = getCell(row, "FN", "File Number", "Job Reference", "CustomerID", "Customer Site Code").toUpperCase()
     const issues: string[] = []
     const existingJob = jobs.some((job) => job.fn.trim().toLowerCase() === fn.toLowerCase())
     const duplicateInFile = kind === "jobs" && Boolean(fn && seenFns.has(fn.toLowerCase()))
@@ -183,8 +183,8 @@ export function ImportWorkspace({ jobs, staff, payments }: { jobs: JobRecord[]; 
       const headers = Object.keys(rawRows[0]).map(normalizeHeader)
       const hasAny = (...names: string[]) => names.some((name) => headers.includes(normalizeHeader(name)))
       const missing = kind === "jobs"
-        ? [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny("Customer Name", "Customer") ? ["Customer Name"] : [])]
-        : [...(!hasAny("FN", "File Number", "Job Reference") ? ["FN"] : []), ...(!hasAny(`Amount (${company.currency})`, "Amount (NGN)", "Amount", "Payment Amount") ? [`Amount (${company.currency})`] : []), ...(!hasAny("Payment Date", "Date") ? ["Payment Date"] : []), ...(!hasAny("Paid to Staff", "Paid to Installer", "Installer", "Staff") ? ["Paid to Staff"] : [])]
+        ? [...(!hasAny("FN", "File Number", "Job Reference", "CustomerID", "Customer Site Code") ? ["FN"] : []), ...(!hasAny("Customer Name", "Customer") ? ["Customer Name"] : [])]
+        : [...(!hasAny("FN", "File Number", "Job Reference", "CustomerID", "Customer Site Code") ? ["FN"] : []), ...(!hasAny(`Amount (${company.currency})`, "Amount (NGN)", "Amount", "Payment Amount") ? [`Amount (${company.currency})`] : []), ...(!hasAny("Payment Date", "Date") ? ["Payment Date"] : []), ...(!hasAny("Paid to Staff", "Paid to Installer", "Installer", "Staff") ? ["Paid to Staff"] : [])]
       if (missing.length) throw new Error(`Missing required columns: ${missing.join(", ")}.`)
       const nextRows = buildPreview(kind, rawRows, jobs, staff, payments, company.currency)
       setRows(nextRows)

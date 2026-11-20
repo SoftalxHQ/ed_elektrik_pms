@@ -15,6 +15,8 @@ import { ActivityLog, type ActivityEvent } from "./activity-log"
 import { InstallerWorkspace } from "./installer-workspace"
 import { JobsView } from "./jobs-view"
 import { ModuleView } from "./module-view"
+import { PayoutsWorkspace, type PendingPayouts } from "./payouts-workspace"
+import type { PaymentImportResult } from "./payment-import-dialog"
 import { InventoryWorkspace } from "./inventory-workspace"
 import { ImportWorkspace } from "./import-workspace"
 import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
@@ -53,6 +55,7 @@ const pageLabels: Record<PageKey, string> = {
   damage: "Damage reports",
   ledger: "Stock ledger",
   payments: "Payments",
+  payouts: "Pending payouts",
   reports: "Reports & analytics",
   imports: "Import Centre",
   notifications: "Notifications",
@@ -97,6 +100,7 @@ export function PmsApp() {
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [damageReports, setDamageReports] = useState<DamageReport[]>([])
   const [payments, setPayments] = useState<SessionRecord[]>([])
+  const [pendingPayouts, setPendingPayouts] = useState<PendingPayouts>({ groups: [], pendingCount: 0 })
   const [reports, setReports] = useState<SessionRecord[]>([])
   const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>([])
   const [notices, setNotices] = useState<WorkspaceNotice[]>([])
@@ -121,7 +125,7 @@ export function PmsApp() {
   const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
   const unreadNoticeCount = notices.filter((notice) => !notice.readAt).length
   const reload = useCallback(async () => {
-    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings] = await Promise.all([
+    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings, nextPayouts] = await Promise.all([
       tryGet<ApiJob[]>("/jobs", []),
       tryGet<ApiStaff[]>("/staff", []),
       tryGet<ApiMaterial[]>("/materials", []),
@@ -132,6 +136,7 @@ export function PmsApp() {
       tryGet<ActivityEvent[]>("/activity", []),
       tryGet<ApiNotification[]>("/notifications", []),
       tryGet<CompanySettings>("/settings", defaultCompanySettings),
+      tryGet<PendingPayouts>("/payouts/pending", { groups: [], pendingCount: 0 }),
     ])
     const mappedStaff = nextStaff.map((member) => mapStaff(member, nextStaff))
     setJobs(nextJobs)
@@ -144,6 +149,7 @@ export function PmsApp() {
     setActivityEvents(nextActivity)
     setNotices(mapNotifications(nextNotices))
     setCompanySettings(normalizeCompanySettings(nextSettings))
+    setPendingPayouts(nextPayouts)
   }, [])
 
   useEffect(() => {
@@ -310,6 +316,30 @@ export function PmsApp() {
     success(record.kind === "job" ? "Job created" : record.kind === "staff" ? "Staff member added" : record.kind === "material" ? "Material added" : record.kind === "payment" ? "Payment recorded" : "Job report submitted")
   }
 
+  async function importPayments(input: { filename: string; fns: string[] }): Promise<PaymentImportResult> {
+    const result = await api<PaymentImportResult>("/payouts/import", {
+      method: "POST",
+      body: JSON.stringify(input),
+    })
+    await reload()
+    success(`${result.imported} pending payout ${result.imported === 1 ? "line" : "lines"} queued`)
+    return result
+  }
+
+  async function payStaffPayout(input: { staffId: string; amountKobo: number; paymentDate: string; paymentSource: string; reference?: string }) {
+    await api(`/payouts/${input.staffId}/pay`, {
+      method: "POST",
+      body: JSON.stringify({
+        amountKobo: input.amountKobo,
+        paymentDate: input.paymentDate,
+        paymentSource: input.paymentSource,
+        reference: input.reference,
+      }),
+    })
+    await reload()
+    success("Payout recorded")
+  }
+
   async function updateJobStatus(id: string, status: JobStatus) {
     try {
       await api(`/jobs/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) })
@@ -330,7 +360,7 @@ export function PmsApp() {
     }
   }
 
-  async function receiveStock(input: { materialId: string; quantity: number; notes: string }) {
+  async function receiveStock(input: { notes: string; items: { materialId: string; quantity: number }[] }) {
     try {
       await api("/inventory/receipts", { method: "POST", body: JSON.stringify(input) })
       await reload()
@@ -614,6 +644,8 @@ export function PmsApp() {
             <JobsView jobs={visibleJobs} staff={isFieldScoped ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={can(user, "jobs.manage")} reports={visibleReports} onCreateReport={can(user, "reports.create") ? openWorkReport : undefined} />
           ) : activePage === "imports" ? (
             <ImportWorkspace jobs={jobs} staff={staff} payments={payments} />
+          ) : activePage === "payouts" ? (
+            <PayoutsWorkspace groups={pendingPayouts.groups} onPay={payStaffPayout} />
           ) : activePage === "activity" ? (
             <ActivityLog events={activityEvents} />
           ) : ["materials", "issuance", "returns", "damage", "ledger"].includes(activePage) ? (
@@ -667,6 +699,9 @@ export function PmsApp() {
                 (activePage === "reports" && can(user, "reports.create")) ||
                 (activePage === "damage" && can(user, "damage.submit"))
               }
+              onImportPayments={can(user, "payments.create") ? importPayments : undefined}
+              pendingPayoutCount={pendingPayouts.pendingCount}
+              onOpenPayouts={() => openPage("payouts")}
               onUpdateStaff={updateStaffStatus}
               onEditStaff={(member) => setStaffDialog(member)}
               canManageStaff={can(user, "staff.manage")}
@@ -723,6 +758,7 @@ export function PmsApp() {
                   password: password || undefined,
                   status: member.status,
                   permissions,
+                  payoutRateKobo: member.payoutRateKobo ?? null,
                 }),
               })
             } else {
@@ -741,6 +777,7 @@ export function PmsApp() {
                   supervisorId: member.supervisorId || undefined,
                   status: member.status,
                   permissions,
+                  payoutRateKobo: member.payoutRateKobo ?? null,
                 }),
               })
             }
@@ -776,6 +813,7 @@ function staffFromUser(user: AuthUser): StaffRecord {
     supervisor: "",
     status: user.status as StaffRecord["status"],
     permissions: user.permissions ?? [],
+    payoutRateKobo: null,
     createdAt: new Date().toISOString(),
   }
 }
