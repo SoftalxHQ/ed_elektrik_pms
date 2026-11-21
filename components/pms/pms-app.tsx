@@ -2,7 +2,7 @@
 
 import { Bell, Menu, Search, X } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CreateRecordDialog, type RecordKind, type RecordSave, type ReportStatus, type SessionRecord } from "./create-record-dialog"
 import { StaffDialog } from "./staff-dialog"
 import { can } from "@/lib/permissions"
@@ -159,6 +159,9 @@ export function PmsApp() {
     setPendingPayouts(nextPayouts)
     setStaffQueries(nextQueries)
   }, [])
+  const refresh = useCallback(() => {
+    void reload().catch(() => undefined)
+  }, [reload])
 
   useEffect(() => {
     if (!getToken()) {
@@ -193,16 +196,36 @@ export function PmsApp() {
     }
   }, [reload, router])
 
+  const skipPathRefresh = useRef(true)
   useEffect(() => {
     if (!user) return
     const page = pageFromLocation(pathname, typeof window === "undefined" ? "" : window.location.search)
     if (canOpenPage(user, page)) {
       setActivePage(page)
+      if (skipPathRefresh.current) {
+        skipPathRefresh.current = false
+        return
+      }
+      refresh()
       return
     }
+    skipPathRefresh.current = false
     setActivePage("overview")
     if (pathname !== "/") router.replace("/")
-  }, [pathname, router, user])
+  }, [pathname, refresh, router, user])
+
+  useEffect(() => {
+    if (!user) return
+    function onVisible() {
+      if (document.visibilityState === "visible") refresh()
+    }
+    window.addEventListener("focus", refresh)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.removeEventListener("focus", refresh)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [refresh, user])
 
   function openPage(page: PageKey) {
     if (user && !canOpenPage(user, page)) return
@@ -210,6 +233,7 @@ export function PmsApp() {
     setActivePage(page)
     const href = pageHref(page)
     if (pathname !== href) router.push(href)
+    else refresh()
     setSearch("")
     setMobileMenuOpen(false)
   }

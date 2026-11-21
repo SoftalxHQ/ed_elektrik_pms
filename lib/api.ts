@@ -31,11 +31,13 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   const token = getToken()
   if (token) headers.set("Authorization", `Bearer ${token}`)
+  headers.set("Cache-Control", "no-store")
 
   let response: Response
   try {
     response = await fetch(`${getApiUrl()}${path}`, {
       ...options,
+      cache: "no-store",
       headers,
       signal: options.signal ?? AbortSignal.timeout(API_TIMEOUT_MS),
     })

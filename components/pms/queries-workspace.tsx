@@ -81,7 +81,7 @@ export function QueriesWorkspace({
         <div>
           <p className="section-kicker">WORKFORCE</p>
           <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Staff queries</h2>
-          <p className="mt-1.5 text-sm text-[#737A75]">Issue a query, collect a response within 24 hours, then approve or cancel. Approved queries count on the staff record.</p>
+          <p className="mt-1.5 text-sm text-[#737A75]">Issue a query, collect a response within {company.queryResponseHours === 1 ? "1 hour" : `${company.queryResponseHours} hours`}, then approve or cancel. Approved queries count on the staff record.</p>
         </div>
         {canIssue && (
           <button type="button" className="button-primary self-start sm:self-auto" onClick={() => { setIssueOpen(true); setError("") }}>
@@ -195,7 +195,6 @@ function QueryTable({
           {queries.map((query) => {
             const canRespond = query.staffId === currentStaffId && query.status === "Awaiting response" && new Date(query.respondBy).getTime() > Date.now()
             const canAct = canReview && !history && (query.status === "Awaiting response" || query.status === "Responded")
-            const canCancelApproved = canReview && query.status === "Approved"
             return (
               <article key={query.id} className="px-5 py-4 sm:px-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -210,7 +209,7 @@ function QueryTable({
                   <span className="status-badge" data-status={query.status}>{query.status}</span>
                 </div>
                 {canRespond && (
-                  <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={async (event) => { event.preventDefault(); await onRespond(query.id, response[query.id] ?? "") }}>
+                  <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={async (event) => { event.preventDefault(); await onRespond(query.id, response[query.id] ?? ""); setResponse((current) => { const next = { ...current }; delete next[query.id]; return next }) }}>
                     <label className="field-label flex-1">
                       <span className="field-label-copy">Your response</span>
                       <textarea className="field-input min-h-16 resize-y py-2" required value={response[query.id] ?? ""} onChange={(event) => setResponse((current) => ({ ...current, [query.id]: event.target.value }))} />
@@ -218,14 +217,14 @@ function QueryTable({
                     <button type="submit" className="button-primary">Submit response</button>
                   </form>
                 )}
-                {(canAct || canCancelApproved) && (
+                {canAct && (
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
                     <label className="field-label flex-1">
                       <span className="field-label-copy">Review note</span>
                       <input className="field-input" value={note[query.id] ?? ""} onChange={(event) => setNote((current) => ({ ...current, [query.id]: event.target.value }))} />
                     </label>
-                    {canAct && <button type="button" className="button-primary" onClick={() => onApprove(query.id, note[query.id])}>Approve</button>}
-                    <button type="button" className="button-secondary" onClick={() => onCancel(query.id, note[query.id])}>Cancel query</button>
+                    <button type="button" className="button-primary" onClick={async () => { await onApprove(query.id, note[query.id]); setNote((current) => { const next = { ...current }; delete next[query.id]; return next }) }}>Approve</button>
+                    <button type="button" className="button-secondary" onClick={async () => { await onCancel(query.id, note[query.id]); setNote((current) => { const next = { ...current }; delete next[query.id]; return next }) }}>Cancel query</button>
                   </div>
                 )}
               </article>

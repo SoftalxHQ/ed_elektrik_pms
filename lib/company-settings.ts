@@ -8,6 +8,7 @@ export type CompanySettings = {
   currency: string
   units: string[]
   categories: string[]
+  queryResponseHours: number
 }
 
 export const defaultCompanySettings: CompanySettings = {
@@ -15,6 +16,7 @@ export const defaultCompanySettings: CompanySettings = {
   currency: "NGN",
   units: [...measurementUnits],
   categories: ["Drop cable", "Distribution cable", "ONT", "Patch cord", "Accessories", "Cable", "Conduit", "Protection", "General"],
+  queryResponseHours: 24,
 }
 
 export function formatMoney(amount: number, currency = "NGN") {
@@ -41,5 +43,11 @@ export function normalizeCompanySettings(value: Partial<CompanySettings> | null 
     currency: value?.currency?.trim() || defaultCompanySettings.currency,
     units: units.length ? units : defaultCompanySettings.units,
     categories: categories.length ? categories : defaultCompanySettings.categories,
+    queryResponseHours:
+      Number.isInteger(value?.queryResponseHours) &&
+      value?.queryResponseHours != null &&
+      value.queryResponseHours > 0
+        ? Math.min(168, value.queryResponseHours)
+        : defaultCompanySettings.queryResponseHours,
   }
 }

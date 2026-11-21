@@ -25,6 +25,7 @@ export function CompanySettingsCard({
   const [currency, setCurrency] = useState(settings.currency)
   const [units, setUnits] = useState(settings.units)
   const [categories, setCategories] = useState(settings.categories)
+  const [queryResponseHours, setQueryResponseHours] = useState(String(settings.queryResponseHours))
 
   useEffect(() => {
     if (!open) return
@@ -32,6 +33,7 @@ export function CompanySettingsCard({
     setCurrency(settings.currency)
     setUnits(settings.units)
     setCategories(settings.categories)
+    setQueryResponseHours(String(settings.queryResponseHours))
     setError("")
   }, [open, settings])
 
@@ -60,6 +62,11 @@ export function CompanySettingsCard({
       setError("Keep at least one material category.")
       return
     }
+    const hours = Number(queryResponseHours)
+    if (!Number.isInteger(hours) || hours < 1 || hours > 168) {
+      setError("Query response time must be a whole number of hours between 1 and 168.")
+      return
+    }
     setSaving(true)
     setError("")
     try {
@@ -70,6 +77,7 @@ export function CompanySettingsCard({
           currency,
           units: nextUnits,
           categories: nextCategories,
+          queryResponseHours: hours,
         }),
       })
       onSaved(saved)
@@ -86,6 +94,7 @@ export function CompanySettingsCard({
     [ "Company", settings.name, `${settings.currency} · Business identity` ],
     [ "Installation", "Job reference format", "FN configuration and job categories" ],
     [ "Materials", `${settings.units.length} units · ${settings.categories.length} categories`, "Catalogue and stock preferences" ],
+    [ "Queries", `${settings.queryResponseHours} hour${settings.queryResponseHours === 1 ? "" : "s"} to respond`, "Staff query response window" ],
     [ "Access", "Roles and permissions", "Grant Edit company settings on a staff profile" ],
   ] as const
 
@@ -135,6 +144,11 @@ export function CompanySettingsCard({
                   <select id="company-currency" className="field-input" value={currency} onChange={(event) => setCurrency(event.target.value)}>
                     {COMPANY_CURRENCIES.map((code) => <option key={code} value={code}>{code === "NGN" ? "NGN · Nigerian naira" : code}</option>)}
                   </select>
+                </label>
+                <label className="field-label" htmlFor="query-response-hours">
+                  <span className="field-label-copy"><span>Query response time (hours)</span><span className="field-required" aria-hidden="true">*</span></span>
+                  <input id="query-response-hours" className="field-input" type="number" min={1} max={168} step={1} value={queryResponseHours} onChange={(event) => setQueryResponseHours(event.target.value)} required />
+                  <span className="mt-1 text-[10px] text-[#838A85]">Staff must respond before this window closes, or the query is approved automatically. 1–168 hours.</span>
                 </label>
                 <EditableList label="Material units" values={units} onChange={setUnits} placeholder="Add a unit" fallback={defaultCompanySettings.units} />
                 <EditableList label="Material categories" values={categories} onChange={setCategories} placeholder="Add a category" fallback={defaultCompanySettings.categories} />
