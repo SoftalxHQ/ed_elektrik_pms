@@ -127,6 +127,29 @@ export interface StockMovement {
   notes?: string
 }
 
+export type StaffQueryStatus = "Awaiting response" | "Responded" | "Approved" | "Cancelled"
+
+export interface StaffQuery {
+  id: string
+  reference: string
+  staffId: string
+  staffName: string
+  staffEmail?: string
+  issuedByStaffId: string
+  issuedByName: string
+  reason: string
+  loanAmountKobo: number | null
+  loanRemainingKobo: number
+  status: StaffQueryStatus
+  respondBy: string
+  response?: string
+  respondedAt?: string
+  reviewedByName?: string
+  reviewNote?: string
+  reviewedAt?: string
+  createdAt: string
+}
+
 export type DamageStatus = "Pending Approval" | "Approved" | "Declined"
 
 export interface DamageReport {

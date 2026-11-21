@@ -21,6 +21,9 @@ export const PERMISSION_KEYS = [
   "payments.create",
   "imports.view",
   "settings.company",
+  "queries.view",
+  "queries.issue",
+  "queries.review",
 ] as const
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number]
@@ -50,6 +53,9 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   "payments.create": "Record payments",
   "imports.view": "Use Import Centre",
   "settings.company": "Edit company settings",
+  "queries.view": "View staff queries",
+  "queries.issue": "Issue staff queries",
+  "queries.review": "Approve or cancel staff queries",
 }
 
 export const PERMISSION_GROUPS: { label: string; keys: PermissionKey[] }[] = [
@@ -72,7 +78,7 @@ export const PERMISSION_GROUPS: { label: string; keys: PermissionKey[] }[] = [
   },
   {
     label: "Field",
-    keys: ["damage.view", "damage.submit", "damage.review", "reports.view", "reports.create"],
+    keys: ["damage.view", "damage.submit", "damage.review", "reports.view", "reports.create", "queries.view", "queries.issue", "queries.review"],
   },
   {
     label: "Money / data",
@@ -103,6 +109,9 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "payments.view",
     "imports.view",
     "settings.company",
+    "queries.view",
+    "queries.issue",
+    "queries.review",
   ],
   Supervisor: [
     "jobs.view",
@@ -112,6 +121,8 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "damage.view",
     "reports.view",
     "reports.create",
+    "queries.view",
+    "queries.issue",
   ],
   Storekeeper: [
     "materials.view",
@@ -126,8 +137,9 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "damage.submit",
     "damage.review",
     "reports.view",
+    "queries.view",
   ],
-  "Finance Staff": ["jobs.view", "payments.view", "payments.create", "reports.view"],
+  "Finance Staff": ["jobs.view", "payments.view", "payments.create", "reports.view", "queries.view"],
   "Installation Staff": [
     "jobs.view",
     "inventory.consume",
@@ -136,6 +148,7 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "damage.submit",
     "reports.create",
     "payments.view",
+    "queries.view",
   ],
 }
 

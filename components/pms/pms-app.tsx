@@ -16,11 +16,12 @@ import { InstallerWorkspace } from "./installer-workspace"
 import { JobsView } from "./jobs-view"
 import { ModuleView } from "./module-view"
 import { PayoutsWorkspace, type PendingPayouts } from "./payouts-workspace"
+import { QueriesWorkspace } from "./queries-workspace"
 import type { PaymentImportResult } from "./payment-import-dialog"
 import { InventoryWorkspace } from "./inventory-workspace"
 import { ImportWorkspace } from "./import-workspace"
 import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
-import type { DamageReport, DamageStatus, MaterialRecord, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
+import type { DamageReport, DamageStatus, MaterialRecord, StaffQuery, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
 import { useToast } from "./app-toast"
 import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
@@ -53,6 +54,7 @@ const pageLabels: Record<PageKey, string> = {
   issuance: "Material issuance",
   returns: "Material returns",
   damage: "Damage reports",
+  queries: "Staff queries",
   ledger: "Stock ledger",
   payments: "Payments",
   payouts: "Pending payouts",
@@ -99,6 +101,8 @@ export function PmsApp() {
   const [catalog, setCatalog] = useState<MaterialRecord[]>([])
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [damageReports, setDamageReports] = useState<DamageReport[]>([])
+  const [staffQueries, setStaffQueries] = useState<StaffQuery[]>([])
+  const [queryIssueStaffId, setQueryIssueStaffId] = useState("")
   const [payments, setPayments] = useState<SessionRecord[]>([])
   const [pendingPayouts, setPendingPayouts] = useState<PendingPayouts>({ groups: [], pendingCount: 0 })
   const [reports, setReports] = useState<SessionRecord[]>([])
@@ -123,9 +127,11 @@ export function PmsApp() {
   const visibleReports = useMemo(() => reports.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, reports])
   const visiblePayments = useMemo(() => payments.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, payments])
   const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
+  const visibleQueries = useMemo(() => staffQueries.filter((query) => !isInstallerView || Boolean(activeInstaller && query.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, staffQueries])
+  const pendingQueryCount = (isFieldScoped ? staffQueries.filter((query) => query.staffId === user?.id) : staffQueries).filter((query) => query.status === "Awaiting response" || query.status === "Responded").length
   const unreadNoticeCount = notices.filter((notice) => !notice.readAt).length
   const reload = useCallback(async () => {
-    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings, nextPayouts] = await Promise.all([
+    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings, nextPayouts, nextQueries] = await Promise.all([
       tryGet<ApiJob[]>("/jobs", []),
       tryGet<ApiStaff[]>("/staff", []),
       tryGet<ApiMaterial[]>("/materials", []),
@@ -137,6 +143,7 @@ export function PmsApp() {
       tryGet<ApiNotification[]>("/notifications", []),
       tryGet<CompanySettings>("/settings", defaultCompanySettings),
       tryGet<PendingPayouts>("/payouts/pending", { groups: [], pendingCount: 0 }),
+      tryGet<StaffQuery[]>("/queries", []),
     ])
     const mappedStaff = nextStaff.map((member) => mapStaff(member, nextStaff))
     setJobs(nextJobs)
@@ -150,6 +157,7 @@ export function PmsApp() {
     setNotices(mapNotifications(nextNotices))
     setCompanySettings(normalizeCompanySettings(nextSettings))
     setPendingPayouts(nextPayouts)
+    setStaffQueries(nextQueries)
   }, [])
 
   useEffect(() => {
@@ -198,6 +206,7 @@ export function PmsApp() {
 
   function openPage(page: PageKey) {
     if (user && !canOpenPage(user, page)) return
+    if (page !== "queries") setQueryIssueStaffId("")
     setActivePage(page)
     const href = pageHref(page)
     if (pathname !== href) router.push(href)
@@ -326,7 +335,7 @@ export function PmsApp() {
     return result
   }
 
-  async function payStaffPayout(input: { staffId: string; amountKobo: number; paymentDate: string; paymentSource: string; reference?: string }) {
+  async function payStaffPayout(input: { staffId: string; amountKobo: number; paymentDate: string; paymentSource: string; reference?: string; loanDeductionKobo?: number }) {
     await api(`/payouts/${input.staffId}/pay`, {
       method: "POST",
       body: JSON.stringify({
@@ -334,6 +343,7 @@ export function PmsApp() {
         paymentDate: input.paymentDate,
         paymentSource: input.paymentSource,
         reference: input.reference,
+        loanDeductionKobo: input.loanDeductionKobo,
       }),
     })
     await reload()
@@ -496,6 +506,47 @@ export function PmsApp() {
     }
   }
 
+  async function issueStaffQuery(input: { staffId: string; reason: string; loanAmountKobo?: number }) {
+    try {
+      await api("/queries", { method: "POST", body: JSON.stringify(input) })
+      setQueryIssueStaffId("")
+      await reload()
+      success("Query issued")
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
+  async function respondToQuery(id: string, response: string) {
+    try {
+      await api(`/queries/${id}/respond`, { method: "POST", body: JSON.stringify({ response }) })
+      await reload()
+      success("Response submitted")
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
+  async function approveQuery(id: string, note?: string) {
+    try {
+      await api(`/queries/${id}/approve`, { method: "POST", body: JSON.stringify({ note }) })
+      await reload()
+      success("Query approved")
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
+  async function cancelQuery(id: string, note?: string) {
+    try {
+      await api(`/queries/${id}/cancel`, { method: "POST", body: JSON.stringify({ note }) })
+      await reload()
+      success("Query cancelled")
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
   async function reviewDamageReport(id: string, status: Exclude<DamageStatus, "Pending Approval">, quantity: number, reason: string) {
     try {
       if (status === "Declined") {
@@ -570,6 +621,7 @@ export function PmsApp() {
         onToggle={() => setSidebarCollapsed((current) => !current)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         pendingDamageCount={isFieldScoped ? damageReports.filter((entry) => entry.status === "Pending Approval" && entry.staffId === user.id).length : damageReports.filter((entry) => entry.status === "Pending Approval").length}
+        pendingQueryCount={pendingQueryCount}
         permissions={user.permissions ?? []}
       />
       <div className={`app-main ${sidebarCollapsed ? "app-main-collapsed" : ""}`}>
@@ -646,6 +698,19 @@ export function PmsApp() {
             <ImportWorkspace jobs={jobs} staff={staff} payments={payments} />
           ) : activePage === "payouts" ? (
             <PayoutsWorkspace groups={pendingPayouts.groups} onPay={payStaffPayout} />
+          ) : activePage === "queries" ? (
+            <QueriesWorkspace
+              queries={visibleQueries}
+              staff={isInstallerView ? (activeInstaller ? [activeInstaller] : []) : staff}
+              currentStaffId={user.id}
+              canIssue={can(user, "queries.issue")}
+              canReview={can(user, "queries.review")}
+              initialStaffId={queryIssueStaffId}
+              onIssue={issueStaffQuery}
+              onRespond={respondToQuery}
+              onApprove={approveQuery}
+              onCancel={cancelQuery}
+            />
           ) : activePage === "activity" ? (
             <ActivityLog events={activityEvents} />
           ) : ["materials", "issuance", "returns", "damage", "ledger"].includes(activePage) ? (
@@ -706,6 +771,12 @@ export function PmsApp() {
               onEditStaff={(member) => setStaffDialog(member)}
               canManageStaff={can(user, "staff.manage")}
               onReviewDamage={() => undefined}
+              queries={visibleQueries}
+              canIssueQuery={can(user, "queries.issue")}
+              onIssueQuery={(staffId) => {
+                setQueryIssueStaffId(staffId)
+                openPage("queries")
+              }}
               viewer={activeInstaller}
               showCompanySettings={can(user, "settings.company")}
               onCompanySettingsSaved={(settings) => setCompanySettings(normalizeCompanySettings(settings))}

@@ -21,6 +21,7 @@ export type PendingPayoutGroup = {
   staffName: string
   email: string
   remainingKobo: number
+  outstandingLoanKobo?: number
   lines: PendingPayoutLine[]
 }
 
@@ -34,11 +35,12 @@ export function PayoutsWorkspace({
   onPay,
 }: {
   groups: PendingPayoutGroup[]
-  onPay: (input: { staffId: string; amountKobo: number; paymentDate: string; paymentSource: string; reference?: string }) => Promise<void>
+  onPay: (input: { staffId: string; amountKobo: number; paymentDate: string; paymentSource: string; reference?: string; loanDeductionKobo?: number }) => Promise<void>
 }) {
   const company = useCompanySettings()
   const [payingStaffId, setPayingStaffId] = useState<string | null>(null)
   const [amount, setAmount] = useState("")
+  const [loanDeduction, setLoanDeduction] = useState("")
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10))
   const [paymentSource, setPaymentSource] = useState("Transfer")
   const [reference, setReference] = useState("")
@@ -49,6 +51,7 @@ export function PayoutsWorkspace({
   function openPay(group: PendingPayoutGroup, full: boolean) {
     setPayingStaffId(group.staffId)
     setAmount(full ? (group.remainingKobo / 100).toFixed(2) : "")
+    setLoanDeduction("")
     setPaymentDate(new Date().toISOString().slice(0, 10))
     setPaymentSource("Transfer")
     setReference("")
@@ -69,6 +72,16 @@ export function PayoutsWorkspace({
       setError("Amount cannot exceed the remaining pending total for this staff member.")
       return
     }
+    const outstandingLoan = group.outstandingLoanKobo ?? 0
+    const loanDeductionKobo = loanDeduction.trim() ? Math.round(Number(loanDeduction) * 100) : 0
+    if (loanDeduction.trim() && (!Number.isFinite(loanDeductionKobo) || loanDeductionKobo < 0)) {
+      setError("Enter a valid loan deduction.")
+      return
+    }
+    if (loanDeductionKobo > Math.min(outstandingLoan, amountKobo)) {
+      setError("Loan deduction cannot exceed the outstanding loan or this payout amount.")
+      return
+    }
     setSaving(true)
     setError("")
     try {
@@ -78,6 +91,7 @@ export function PayoutsWorkspace({
         paymentDate,
         paymentSource: paymentSource.trim() || "Transfer",
         reference: reference.trim() || undefined,
+        loanDeductionKobo: loanDeductionKobo || undefined,
       })
       setPayingStaffId(null)
     } catch (cause) {
@@ -104,7 +118,7 @@ export function PayoutsWorkspace({
           <div className="flex flex-col gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
               <h3 className="text-sm font-semibold text-[#202623]">{group.staffName}</h3>
-              <p className="mt-1 text-[11px] text-[#838A85]">{group.email} · {group.lines.length} FN{group.lines.length === 1 ? "" : "s"} · {formatMoney(group.remainingKobo / 100, company.currency)} remaining</p>
+              <p className="mt-1 text-[11px] text-[#838A85]">{group.email} · {group.lines.length} FN{group.lines.length === 1 ? "" : "s"} · <strong className="font-semibold text-[#171C1B]">{formatMoney(group.remainingKobo / 100, company.currency)}</strong> remaining{(group.outstandingLoanKobo ?? 0) > 0 ? ` · ${formatMoney((group.outstandingLoanKobo ?? 0) / 100, company.currency)} query loan` : ""}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="button-secondary" onClick={() => openPay(group, false)}>Partial payment</button>
@@ -119,6 +133,12 @@ export function PayoutsWorkspace({
                   <span className="field-label-copy">Amount ({company.currency})</span>
                   <input className="field-input" type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required />
                 </label>
+                {(group.outstandingLoanKobo ?? 0) > 0 && (
+                  <label className="field-label">
+                    <span className="field-label-copy">Loan deduction ({company.currency})</span>
+                    <input className="field-input" type="number" min="0" step="0.01" value={loanDeduction} placeholder={`Up to ${formatMoney((group.outstandingLoanKobo ?? 0) / 100, company.currency)}`} onChange={(event) => setLoanDeduction(event.target.value)} />
+                  </label>
+                )}
                 <label className="field-label">
                   <span className="field-label-copy">Payment date</span>
                   <input className="field-input" type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} required />
@@ -132,6 +152,9 @@ export function PayoutsWorkspace({
                   <input className="field-input" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Optional" />
                 </label>
               </div>
+              {loanDeduction.trim() && Number(loanDeduction) > 0 && Number.isFinite(Number(amount)) && Number(amount) > 0 ? (
+                <p className="mt-3 text-[11px] text-[#737A75]">Net transfer: {formatMoney(Math.max(0, Number(amount) - Number(loanDeduction)), company.currency)}</p>
+              ) : null}
               <div className="mt-3 flex justify-end gap-2">
                 <button type="button" className="button-secondary" onClick={() => setPayingStaffId(null)}>Cancel</button>
                 <button type="submit" className="button-primary" disabled={saving}>{saving ? "Recording…" : "Record payout"}</button>

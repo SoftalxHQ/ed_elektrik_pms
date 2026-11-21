@@ -8,7 +8,7 @@ import type { SessionRecord } from "./create-record-dialog"
 import { formatMoney } from "@/lib/company-settings"
 import { useCompanySettings } from "./company-settings-context"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
-import type { DamageReport, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
+import type { DamageReport, JobRecord, MaterialRecord, StaffQuery, StaffRecord, StockMovement } from "./types"
 
 export function StaffProfileDialog({
   member,
@@ -18,6 +18,7 @@ export function StaffProfileDialog({
   damageReports,
   payments,
   reports,
+  queries = [],
   onClose,
 }: {
   member: StaffRecord
@@ -27,6 +28,7 @@ export function StaffProfileDialog({
   damageReports: DamageReport[]
   payments: SessionRecord[]
   reports: SessionRecord[]
+  queries?: StaffQuery[]
   onClose: () => void
 }) {
   useEffect(() => {
@@ -60,6 +62,7 @@ export function StaffProfileDialog({
             damageReports={damageReports}
             payments={payments}
             reports={reports}
+            queries={queries}
             embedded
           />
         </div>
@@ -76,6 +79,7 @@ export function StaffProfilePanel({
   damageReports,
   payments,
   reports,
+  queries = [],
   embedded = false,
   allowPasswordChange = false,
 }: {
@@ -86,6 +90,7 @@ export function StaffProfilePanel({
   damageReports: DamageReport[]
   payments: SessionRecord[]
   reports: SessionRecord[]
+  queries?: StaffQuery[]
   embedded?: boolean
   allowPasswordChange?: boolean
 }) {
@@ -95,6 +100,9 @@ export function StaffProfilePanel({
   const memberDamage = damageReports.filter((report) => report.staffId === member.id)
   const memberPayments = payments.filter((payment) => payment.staffId === member.id)
   const memberReports = reports.filter((report) => report.staffId === member.id)
+  const memberQueries = queries.filter((query) => query.staffId === member.id)
+  const approvedQueries = memberQueries.filter((query) => query.status === "Approved")
+  const outstandingLoanKobo = approvedQueries.reduce((sum, query) => sum + (query.loanRemainingKobo || 0), 0)
   const held = catalog.flatMap((material) => {
     const quantity = getLocationBalance(movements, material.id, staffLocation(member.id))
     return quantity > 0 ? [`${material.name}: ${quantity} ${material.unit}`] : []
@@ -133,6 +141,22 @@ export function StaffProfilePanel({
           <h4 className="text-xs font-semibold text-[#303733]">Payments</h4>
           <p className="mt-2 text-[11px] text-[#737A75]">{assignedJobs.filter((job) => job.paymentStatus === "Paid").length} paid · {assignedJobs.filter((job) => job.paymentStatus === "Unpaid").length} unpaid jobs</p>
           <p className="mt-1 text-[10px] text-[#838A85]">{memberPayments.length} payment entries · {formatMoney(totalPaid, company.currency)}</p>
+        </div>
+        <div className="xl:col-span-2">
+          <h4 className="text-xs font-semibold text-[#303733]">Queries</h4>
+          <p className="mt-2 text-[11px] text-[#737A75]">{approvedQueries.length} approved · {memberQueries.filter((query) => query.status === "Cancelled").length} cancelled · outstanding loan {formatMoney(outstandingLoanKobo / 100, company.currency)}</p>
+          {memberQueries.length ? (
+            <div className="mt-2 flex flex-col divide-y divide-[#F0F0EB]">
+              {memberQueries.slice(0, 6).map((query) => (
+                <div key={query.id} className="flex flex-wrap justify-between gap-2 py-2 text-[10px]">
+                  <span className="min-w-0 text-[#454D47]">{query.reference} · {query.reason} · {query.status}</span>
+                  <time className="shrink-0 text-[#838A85]">{new Date(query.createdAt).toLocaleDateString("en-GB")}</time>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-[10px] text-[#838A85]">No queries on this staff record.</p>
+          )}
         </div>
         <div className="xl:col-span-2">
           <h4 className="text-xs font-semibold text-[#303733]">Recent activity</h4>

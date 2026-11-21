@@ -184,7 +184,7 @@ export function PaymentImportDialog({
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-md border border-[#EDEDE7] p-3"><p className="text-[10px] text-[#737A75]">Ready to queue</p><p className="mt-1 text-lg font-semibold text-[#3F7550]">{readyRows.length}</p></div>
-                <div className="rounded-md border border-[#EDEDE7] p-3"><p className="text-[10px] text-[#737A75]">Already paid</p><p className="mt-1 text-lg font-semibold text-[#9A6A35]">{rows.filter((row) => row.outcome === "Already paid").length}</p></div>
+                <div className="rounded-md border border-[#E2B13A] bg-[#FFF4D4] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A5A00]">Already paid</p><p className="mt-1 text-lg font-semibold text-[#3D2A00]">{rows.filter((row) => row.outcome === "Already paid").length}</p></div>
                 <div className="rounded-md border border-[#EDEDE7] p-3"><p className="text-[10px] text-[#737A75]">Unknown FN</p><p className="mt-1 text-lg font-semibold text-[#A44323]">{rows.filter((row) => row.outcome === "Unknown FN").length}</p></div>
                 <div className="rounded-md border border-[#EDEDE7] p-3"><p className="text-[10px] text-[#737A75]">Missing staff/rate</p><p className="mt-1 text-lg font-semibold text-[#A44323]">{rows.filter((row) => row.outcome === "Missing staff or rate").length}</p></div>
               </div>
@@ -200,15 +200,17 @@ export function PaymentImportDialog({
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.fn}>
+                      <tr key={row.fn} className={row.outcome === "Already paid" ? "bg-[#FFF6DC]" : undefined}>
                         <td>{row.rowNumber}</td>
                         <td className="font-semibold text-[#252C28]">{row.fn}</td>
                         <td>
                           {row.outcome === "Ready"
                             ? <span className="import-outcome import-outcome-ready"><Check size={12} /> Ready</span>
-                            : <span className="import-outcome import-outcome-invalid"><AlertTriangle size={12} /> {row.outcome}</span>}
+                            : row.outcome === "Already paid"
+                              ? <span className="import-outcome import-outcome-paid"><AlertTriangle size={12} /> Already paid</span>
+                              : <span className="import-outcome import-outcome-invalid"><AlertTriangle size={12} /> {row.outcome}</span>}
                         </td>
-                        <td>{row.summary}</td>
+                        <td className={row.outcome === "Already paid" ? "font-medium text-[#8A5A00]" : undefined}>{row.summary}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -127,6 +127,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .topbar-divider { width: 1px; height: 24px; background: #E6E6E0; }
 .topbar-profile { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; padding: 2px 0; }
 .account-menu-panel { position: absolute; top: calc(100% + 11px); right: 0; z-index: 60; width: min(310px, calc(100vw - 24px)); overflow: hidden; border: 1px solid #E5E5DF; border-radius: 7px; background: #fff; box-shadow: 0 16px 44px rgb(23 28 27 / 16%); }
+.staff-row-menu { position: fixed; z-index: 70; width: 180px; overflow: hidden; border: 1px solid #E5E5DF; border-radius: 7px; background: #fff; box-shadow: 0 16px 44px rgb(23 28 27 / 16%); padding: 4px; }
+.staff-row-menu-item { display: block; width: 100%; border: 0; border-radius: 5px; background: transparent; padding: 8px 10px; text-align: left; color: #454D47; font-size: 12px; font-weight: 500; }
+.staff-row-menu-item:hover { background: #F7F6F1; }
 .page-content { display: flex; min-height: calc(100vh - 65px); flex-direction: column; gap: 24px; padding: 27px 30px 15px; }
 .page-content > :first-child { flex: 1; }
 .page-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #E8E7E0; padding-top: 13px; color: #8D938E; font-size: 9px; letter-spacing: .03em; }
@@ -188,6 +191,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .import-outcome { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; padding: 4px 7px; font-size: 9px; font-weight: 600; white-space: nowrap; }
 .import-outcome-ready { border: 1px solid #D5E7DA; background: #EFF7F0; color: #4E795A; }
 .import-outcome-matched { border: 1px solid #F0DFC9; background: #FCF5EA; color: #9A6A35; }
+.import-outcome-paid { border: 1px solid #C4841A; background: #FFC44D; color: #3D2A00; }
 .import-outcome-invalid { border: 1px solid #EBD8D3; background: #FBF1EE; color: #9A5746; }
 
 @media (min-width: 640px) { .dialog-panel { border-radius: 8px; } }

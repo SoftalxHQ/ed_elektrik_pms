@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   FileBarChart,
   FileSpreadsheet,
+  FileQuestion,
   FileText,
   LayoutDashboard,
   Package,
@@ -29,6 +30,7 @@ export type PageKey =
   | "issuance"
   | "returns"
   | "damage"
+  | "queries"
   | "ledger"
   | "payments"
   | "payouts"
@@ -46,6 +48,7 @@ export const PAGE_KEYS: PageKey[] = [
   "issuance",
   "returns",
   "damage",
+  "queries",
   "ledger",
   "payments",
   "payouts",
@@ -76,6 +79,7 @@ const navigation = [
       { key: "issuance", label: "Material issuance", icon: Package },
       { key: "returns", label: "Material returns", icon: Package },
       { key: "damage", label: "Damage reports", icon: ShieldAlert },
+      { key: "queries", label: "Staff queries", icon: FileQuestion },
       { key: "ledger", label: "Stock ledger", icon: ClipboardCheck },
       { key: "payments", label: "Payments", icon: Wallet },
       { key: "payouts", label: "Pending payouts", icon: Wallet },
@@ -106,6 +110,7 @@ const pagePermission: Partial<Record<PageKey, PermissionKey | PermissionKey[]>> 
   issuance: "inventory.issue",
   returns: "inventory.return",
   damage: "damage.view",
+  queries: "queries.view",
   ledger: "inventory.ledger",
   payments: "payments.view",
   payouts: "payments.create",
@@ -130,6 +135,7 @@ interface SidebarProps {
   onToggle: () => void
   onCloseMobile: () => void
   pendingDamageCount: number
+  pendingQueryCount?: number
   permissions?: string[]
 }
 
@@ -144,6 +150,7 @@ export function Sidebar({
   onToggle,
   onCloseMobile,
   pendingDamageCount,
+  pendingQueryCount = 0,
   permissions = [],
 }: SidebarProps) {
   const user = { permissions }
@@ -220,6 +227,7 @@ export function Sidebar({
                       <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
                       <span className="sidebar-link-label truncate">{item.label}</span>
                       {item.key === "damage" && pendingDamageCount > 0 && <span className="sidebar-count">{pendingDamageCount}</span>}
+                      {item.key === "queries" && pendingQueryCount > 0 && <span className="sidebar-count">{pendingQueryCount}</span>}
                     </button>
                   )
                 })}
