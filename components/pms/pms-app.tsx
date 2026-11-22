@@ -49,7 +49,7 @@ import {
 
 const pageLabels: Record<PageKey, string> = {
   overview: "Overview",
-  jobs: "Installation jobs",
+  jobs: "Jobs",
   staff: "Staff",
   materials: "Material catalogue",
   issuance: "Material issuance",
@@ -358,7 +358,7 @@ export function PmsApp() {
       body: JSON.stringify(input),
     })
     await reload()
-    success(`${result.created} installation ${result.created === 1 ? "job" : "jobs"} imported`)
+    success(`${result.created} ${result.created === 1 ? "job" : "jobs"} imported`)
     return result
   }
 
@@ -673,7 +673,7 @@ export function PmsApp() {
           <div className="topbar-actions">
             <label className="global-search">
               <Search size={15} strokeWidth={1.8} aria-hidden="true" />
-              <span className="sr-only">Search installation jobs</span>
+              <span className="sr-only">Search jobs</span>
               <input value={search} onChange={(event) => onGlobalSearch(event.target.value)} placeholder="Search by FN or customer" aria-label="Search jobs by FN or customer" />
               {search && <button type="button" className="search-clear" onClick={() => setSearch("")} aria-label="Clear search"><X size={13} /></button>}
             </label>

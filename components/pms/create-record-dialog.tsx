@@ -42,7 +42,7 @@ export type RecordSave =
   | { kind: "usage" | "damage" | "payment" | "report"; value: SessionRecord }
 
 const titles: Record<RecordKind, string> = {
-  job: "Create installation job",
+  job: "Create job",
   staff: "Add staff member",
   material: "Add material",
   usage: "Record material usage",

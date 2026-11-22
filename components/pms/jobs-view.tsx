@@ -19,7 +19,7 @@ function exportJobsCsv(jobs: JobRecord[]) {
   const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }))
   const link = document.createElement("a")
   link.href = url
-  link.download = "ed-elektriks-installation-jobs.csv"
+  link.download = "jobs.csv"
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -69,14 +69,14 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
     <div className="flex flex-col gap-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="section-kicker">INSTALLATION OPERATIONS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Installation jobs</h2>
-          <p className="mt-1.5 text-sm text-[#737A75]">{canManage ? "Create, assign and track every job by its unique FN." : "View your assigned installations and report completed field work."}</p>
+          <p className="section-kicker">OPERATIONS</p>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Jobs</h2>
+          <p className="mt-1.5 text-sm text-[#737A75]">{canManage ? "Create, assign and track every job by its unique FN." : "View your assigned jobs and report completed field work."}</p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button type="button" disabled={!jobs.length} onClick={() => exportJobsCsv(filtered)} className="button-secondary disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} /> Export CSV</button>
           {canManage && onImportJobs && <button type="button" onClick={() => setImportOpen(true)} className="button-secondary"><Upload size={14} /> Import jobs</button>}
-          {canManage && <button type="button" onClick={onCreate} className="button-primary"><Plus size={16} /> New installation</button>}
+          {canManage && <button type="button" onClick={onCreate} className="button-primary"><Plus size={16} /> New job</button>}
         </div>
       </div>
 
@@ -101,7 +101,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         <button type="button" onClick={() => setSortNewest((value) => !value)} className="button-secondary h-9"><ArrowDownWideNarrow size={14} /> {sortNewest ? "Newest first" : "Oldest first"}</button>
       </div>
 
-      <section className="surface-card overflow-hidden" aria-label="Installation job records">
+      <section className="surface-card overflow-hidden" aria-label="Job records">
         <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
           <div><h3 className="text-sm font-semibold text-[#202623]">All jobs</h3><p className="mt-1 text-[11px] text-[#838A85]">{filtered.length} {filtered.length === 1 ? "record" : "records"}</p></div>
           <span className="hidden items-center gap-1.5 text-[11px] text-[#8A908C] sm:inline-flex"><Search size={13} /> Search by FN or customer</span>
@@ -110,7 +110,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
           <table className="data-table min-w-[850px]">
             <thead><tr><th>FN / Customer</th><th>Installation</th><th>Assigned staff</th><th>Scheduled date</th><th>Job status</th><th>Payment status</th></tr></thead>
             <tbody>{filtered.map((job) => <tr key={job.id}>
-              <td><button type="button" onClick={() => setSelectedJobId(job.id)} className="text-left" aria-label={`View installation details for ${job.fn}`}><span className="block font-semibold text-[#252C28] underline decoration-transparent underline-offset-2 hover:decoration-current">{job.fn}</span><span className="mt-1 block text-[11px] text-[#7C847E]">{job.customer}</span></button></td>
+              <td><button type="button" onClick={() => setSelectedJobId(job.id)} className="text-left" aria-label={`View job details for ${job.fn}`}><span className="block font-semibold text-[#252C28] underline decoration-transparent underline-offset-2 hover:decoration-current">{job.fn}</span><span className="mt-1 block text-[11px] text-[#7C847E]">{job.customer}</span></button></td>
               <td><span className="font-medium text-[#434A46]">{job.type || "—"}</span><span className="mt-1 block max-w-[180px] truncate text-[11px] text-[#8A908C]">{job.location || "Location not provided"}</span></td>
               <td>{job.staff || <span className="text-[#9A9F9B]">Unassigned</span>}</td>
               <td>{job.scheduledDate ? new Date(`${job.scheduledDate}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
@@ -122,13 +122,13 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
           <span className="flex size-11 items-center justify-center rounded-full border border-[#EAEAE3] bg-[#FBFAF7] text-[#858C87]"><BriefcaseBusiness size={19} /></span>
           <p className="mt-3 text-xs font-semibold text-[#343B37]">{jobs.length ? "No jobs match these filters" : "No jobs yet"}</p>
           <p className="mt-1 max-w-[320px] text-[11px] leading-relaxed text-[#858C87]">{jobs.length ? "Adjust the search or filters to see your records." : "Add a job to start tracking customer details, staff assignments and completion status."}</p>
-          {canManage && !jobs.length && <button type="button" onClick={onCreate} className="button-secondary mt-4"><Plus size={14} /> Create installation job</button>}
+          {canManage && !jobs.length && <button type="button" onClick={onCreate} className="button-secondary mt-4"><Plus size={14} /> Create job</button>}
         </div>}
       </section>
 
       {selectedJob && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedJobId(null) }}>
         <section role="dialog" aria-modal="true" aria-labelledby="job-detail-title" className="dialog-panel w-full max-w-[760px]">
-          <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><div><p className="section-kicker">INSTALLATION RECORD</p><h2 id="job-detail-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{selectedJob.fn} · {selectedJob.customer}</h2><p className="mt-1 text-[10px] text-[#838A85]">{selectedJob.staff || "No staff assigned"}</p></div><button type="button" onClick={() => setSelectedJobId(null)} className="icon-button" aria-label="Close installation details"><X size={17} /></button></div>
+          <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><div><p className="section-kicker">JOB RECORD</p><h2 id="job-detail-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{selectedJob.fn} · {selectedJob.customer}</h2><p className="mt-1 text-[10px] text-[#838A85]">{selectedJob.staff || "No staff assigned"}</p></div><button type="button" onClick={() => setSelectedJobId(null)} className="icon-button" aria-label="Close job details"><X size={17} /></button></div>
           <div className="max-h-[calc(100dvh-130px)] overflow-y-auto px-5 py-5 sm:px-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><DetailValue label="Customer phone" value={selectedJob.phone || "Not provided"} /><DetailValue label="Installation type" value={selectedJob.type || "Not provided"} /><DetailValue label="Location" value={selectedJob.location || "Not provided"} /><DetailValue label="Scheduled date" value={selectedJob.scheduledDate || "Not scheduled"} /><DetailValue label="Job status" value={selectedJob.status} /><DetailValue label="Payment status" value={selectedJob.paymentStatus} /></div>
             {!canManage && onCreateReport && selectedJob.status !== "Completed" && <button type="button" className="button-primary mt-4" onClick={() => { setSelectedJobId(null); onCreateReport(selectedJob.fn, "Completed") }}>Report job completion</button>}

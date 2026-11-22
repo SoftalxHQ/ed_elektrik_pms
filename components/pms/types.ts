@@ -40,7 +40,7 @@ export type AccountStatus = "Active" | "Suspended" | "Pending activation"
 
 export const roleDescriptions: Record<StaffRole, string> = {
   Administrator: "Full access to staff, jobs, materials, approvals, finance, reports and settings.",
-  "Operations Manager": "Manage installation jobs, assignments, reports and operational insights.",
+  "Operations Manager": "Manage jobs, assignments, reports and operational insights.",
   Supervisor: "Review assigned teams, job progress, material use and operational observations.",
   "Installation Staff": "View assigned jobs, submit daily reports and account for issued materials.",
   Storekeeper: "Manage the catalogue, receive stock, issue materials and confirm returns.",

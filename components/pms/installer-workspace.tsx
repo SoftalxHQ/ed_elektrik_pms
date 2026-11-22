@@ -57,9 +57,9 @@ export function InstallerWorkspace({
         <div>
           <p className="section-kicker">STAFF WORKSPACE</p>
           <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{timeOfDayGreeting(member?.name)}</h2>
-          <p className="mt-1.5 text-sm text-[#737A75]">Your assigned installations, field reports and payment updates.</p>
+          <p className="mt-1.5 text-sm text-[#737A75]">Your assigned jobs, field reports and payment updates.</p>
         </div>
-        <button type="button" onClick={onOpenJobs} className="button-secondary self-start sm:self-auto"><BriefcaseBusiness size={14} /> Find an installation</button>
+        <button type="button" onClick={onOpenJobs} className="button-secondary self-start sm:self-auto"><BriefcaseBusiness size={14} /> View jobs</button>
       </div>
 
       {!member && <div role="status" className="rounded-md border border-[#E9E3D8] bg-white px-4 py-4 text-xs text-[#737A75]"><strong className="text-[#343B37]">No staff profile is available.</strong> Ask an administrator to create your staff account.</div>}

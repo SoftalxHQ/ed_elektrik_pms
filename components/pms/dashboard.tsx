@@ -73,7 +73,7 @@ function EmptyChart() {
         <ClipboardCheck size={18} strokeWidth={1.6} />
       </div>
       <p className="relative z-10 mt-3 text-xs font-semibold text-[#343B37]">Activity will appear here</p>
-      <p className="relative z-10 mt-1 max-w-[260px] text-[11px] leading-relaxed text-[#878E89]">Create an installation job or submit a report to start your operational timeline.</p>
+      <p className="relative z-10 mt-1 max-w-[260px] text-[11px] leading-relaxed text-[#878E89]">Create a job or submit a report to start your operational timeline.</p>
     </div>
   )
 }
@@ -103,12 +103,12 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onOpenJobs} className="button-secondary"><ArrowRight size={15} /> View all jobs</button>
-          {onCreateJob && <button type="button" onClick={onCreateJob} className="button-primary"><Plus size={16} /> New installation</button>}
+          {onCreateJob && <button type="button" onClick={onCreateJob} className="button-primary"><Plus size={16} /> New job</button>}
         </div>
       </div>
 
       <section aria-label="Installation statistics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        <MetricCard label="Installation jobs" value={String(activeJobs.length)} hint="Open and completed jobs" icon={BriefcaseBusiness} onClick={onOpenJobs} />
+        <MetricCard label="Jobs" value={String(activeJobs.length)} hint="Open and completed jobs" icon={BriefcaseBusiness} onClick={onOpenJobs} />
         <MetricCard label="Completed jobs" value={String(completed)} hint={`${jobs.length ? Math.round((completed / jobs.length) * 100) : 0}% of all jobs`} icon={ClipboardCheck} tone="green" onClick={onOpenJobs} />
         <MetricCard label="In progress" value={String(inProgress)} hint="Currently on site" icon={Clock3} tone="orange" onClick={onOpenJobs} />
         <MetricCard label="Pending jobs" value={String(pending)} hint={`${awaitingAssignment} assigned`} icon={Clock3} onClick={onOpenJobs} />
@@ -166,7 +166,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
       <section className="surface-card">
         <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
           <div>
-            <h3 className="text-sm font-semibold text-[#202623]">Recent installation jobs</h3>
+            <h3 className="text-sm font-semibold text-[#202623]">Recent jobs</h3>
             <p className="mt-1 text-[11px] text-[#838A85]">Latest jobs added to this workspace</p>
           </div>
           <button type="button" onClick={onOpenJobs} className="link-button">All jobs <ArrowUpRight size={14} /></button>
@@ -181,7 +181,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
         ) : (
           <div className="flex flex-col items-center px-5 py-10 text-center">
             <span className="flex size-11 items-center justify-center rounded-full border border-[#EAEAE3] bg-[#FBFAF7] text-[#858C87]"><BriefcaseBusiness size={19} /></span>
-            <p className="mt-3 text-xs font-semibold text-[#343B37]">No installation jobs yet</p>
+            <p className="mt-3 text-xs font-semibold text-[#343B37]">No jobs yet</p>
             <p className="mt-1 max-w-[300px] text-[11px] leading-relaxed text-[#858C87]">Create a job to begin tracking assignments, reports, materials and payments.</p>
             {onCreateJob && <button type="button" onClick={onCreateJob} className="button-secondary mt-4"><Plus size={14} /> Create first job</button>}
           </div>

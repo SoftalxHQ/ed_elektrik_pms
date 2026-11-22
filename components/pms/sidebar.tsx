@@ -65,7 +65,7 @@ const navigation = [
     label: "Workspace",
     items: [
       { key: "overview", label: "Overview", icon: LayoutDashboard },
-      { key: "jobs", label: "Installation jobs", icon: BriefcaseBusiness },
+      { key: "jobs", label: "Jobs", icon: BriefcaseBusiness },
       { key: "staff", label: "Staff", icon: UsersRound },
     ],
   },
