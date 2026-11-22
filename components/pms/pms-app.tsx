@@ -14,12 +14,13 @@ import { NewJobReportDialog, type JobReportSource, type NewJobReportSave } from 
 import { ActivityLog, type ActivityEvent } from "./activity-log"
 import { InstallerWorkspace } from "./installer-workspace"
 import { JobsView } from "./jobs-view"
+import type { JobImportResult } from "./job-import-dialog"
 import { ModuleView } from "./module-view"
 import { PayoutsWorkspace, type PendingPayouts } from "./payouts-workspace"
 import { QueriesWorkspace } from "./queries-workspace"
+import { ReportsWorkspace } from "./reports-workspace"
 import type { PaymentImportResult } from "./payment-import-dialog"
 import { InventoryWorkspace } from "./inventory-workspace"
-import { ImportWorkspace } from "./import-workspace"
 import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
 import type { DamageReport, DamageStatus, MaterialRecord, StaffQuery, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
 import { useToast } from "./app-toast"
@@ -59,7 +60,6 @@ const pageLabels: Record<PageKey, string> = {
   payments: "Payments",
   payouts: "Pending payouts",
   reports: "Reports & analytics",
-  imports: "Import Centre",
   notifications: "Notifications",
   activity: "Activity log",
   settings: "Settings",
@@ -74,6 +74,7 @@ function pageFromLocation(pathname: string, search = ""): PageKey {
   if (isPageKey(fromQuery)) return fromQuery
   const segment = pathname.replace(/^\//, "").split("/")[0]
   if (!segment) return "overview"
+  if (segment === "imports") return "jobs"
   return isPageKey(segment) ? segment : "overview"
 }
 
@@ -310,12 +311,11 @@ export function PmsApp() {
         break
       }
       case "payment": {
-        const job = jobs.find((entry) => entry.fn.toLowerCase() === record.value.primary.toLowerCase())
-        if (!job || !record.value.staffId) throw new Error("Select an existing job and staff member.")
+        if (!record.value.staffId) throw new Error("Select a staff member.")
         await api("/payments", {
           method: "POST",
           body: JSON.stringify({
-            jobId: job.id,
+            workCode: record.value.primary,
             staffId: record.value.staffId,
             amountKobo: record.value.amountKobo,
             paymentDate: record.value.paymentDate,
@@ -347,6 +347,19 @@ export function PmsApp() {
     await reload()
     setDialogKind(null)
     success(record.kind === "job" ? "Job created" : record.kind === "staff" ? "Staff member added" : record.kind === "material" ? "Material added" : record.kind === "payment" ? "Payment recorded" : "Job report submitted")
+  }
+
+  async function importJobs(input: {
+    filename: string
+    rows: { fn: string; customer: string; status?: JobStatus; paymentStatus?: JobRecord["paymentStatus"]; installer?: string; location?: string }[]
+  }): Promise<JobImportResult> {
+    const result = await api<JobImportResult>("/jobs/import", {
+      method: "POST",
+      body: JSON.stringify(input),
+    })
+    await reload()
+    success(`${result.created} installation ${result.created === 1 ? "job" : "jobs"} imported`)
+    return result
   }
 
   async function importPayments(input: { filename: string; fns: string[] }): Promise<PaymentImportResult> {
@@ -717,9 +730,9 @@ export function PmsApp() {
               onCreateReport={(jobFn, source) => openWorkReport(jobFn, "In Progress", source ?? "existing")}
             />
           ) : activePage === "jobs" ? (
-            <JobsView jobs={visibleJobs} staff={isFieldScoped ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={can(user, "jobs.manage")} reports={visibleReports} onCreateReport={can(user, "reports.create") ? openWorkReport : undefined} />
-          ) : activePage === "imports" ? (
-            <ImportWorkspace jobs={jobs} staff={staff} payments={payments} />
+            <JobsView jobs={visibleJobs} staff={isFieldScoped ? (activeInstaller ? [activeInstaller.name] : []) : [...new Set(staff.map((member) => member.name))]} search={search} onCreate={() => setDialogKind("job")} onUpdateStatus={updateJobStatus} canManage={can(user, "jobs.manage")} reports={visibleReports} onCreateReport={can(user, "reports.create") ? openWorkReport : undefined} staffDirectory={staff} companyName={companySettings.name} onImportJobs={can(user, "jobs.manage") ? importJobs : undefined} />
+          ) : activePage === "reports" && !isFieldOverview ? (
+            <ReportsWorkspace />
           ) : activePage === "payouts" ? (
             <PayoutsWorkspace groups={pendingPayouts.groups} onPay={payStaffPayout} />
           ) : activePage === "queries" ? (

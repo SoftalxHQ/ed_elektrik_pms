@@ -42,6 +42,7 @@ export function LoginPage() {
   async function completeSignIn(accessToken: string) {
     setToken(accessToken)
     await api<AuthUser>("/me")
+    success("Signed in successfully")
     router.replace("/")
   }
 

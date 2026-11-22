@@ -5,6 +5,7 @@ import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import { ChevronDown, LogOut, Settings2, UserRound, X } from "lucide-react"
 import { clearToken } from "@/lib/auth"
+import { useToast } from "./app-toast"
 import type { StaffRole } from "./types"
 
 export function AccountMenu({
@@ -22,6 +23,7 @@ export function AccountMenu({
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+  const { success } = useToast()
   const initials = name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "ED"
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function AccountMenu({
   }, [confirmSignOut, open])
 
   function signOut() {
+    success("Signed out successfully")
     clearToken()
     router.replace("/login")
   }

@@ -231,20 +231,13 @@ export function CreateRecordDialog({
     }
 
     if (kind === "payment") {
-      const job = jobs.find((entry) => entry.fn.toLowerCase() === values.fn.trim().toLowerCase())
-      if (!job) {
-        setError("Enter the FN of an existing job.")
+      if (!values.fn.trim()) {
+        setError("Enter a job FN or work code.")
         return
       }
-      const assignedNames = job.staff.split(",").map((name) => name.trim().toLowerCase())
-      const assignedStaff = staff.filter((member) => member.status === "Active" && (job.staffIds?.includes(member.id) || assignedNames.includes(member.name.toLowerCase())))
-      if (!assignedStaff.length) {
-        setError("Assign an active staff member to this job before recording a payment.")
-        return
-      }
-      const paidStaff = assignedStaff.find((member) => member.id === values.paidStaffId) ?? (assignedStaff.length === 1 ? assignedStaff[0] : undefined)
+      const paidStaff = staff.filter((member) => member.status === "Active").find((member) => member.id === values.paidStaffId)
       if (!paidStaff) {
-        setError("Select which assigned staff member received this payment.")
+        setError("Select which staff member received this payment.")
         return
       }
       const amount = Number(values.amount)
@@ -324,11 +317,11 @@ export function CreateRecordDialog({
               <div className="form-note"><strong>Pending approval</strong><span> A pending report does not change stock until it is approved.</span></div>
             </>}
             {kind === "payment" && <>
-              <div className="form-grid"><Field label="Job FN" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Existing job FN" /><Field label={`Amount paid (${currency})`} type="number" min="0.01" step="0.01" value={values.amount} onChange={(value) => update("amount", value)} required placeholder="0.00" /></div>
-              {(() => { const job = jobs.find((entry) => entry.fn.toLowerCase() === values.fn.trim().toLowerCase()); const assignedNames = job?.staff.split(",").map((name) => name.trim().toLowerCase()) ?? []; const assignedStaff = staff.filter((member) => member.status === "Active" && (job?.staffIds?.includes(member.id) || assignedNames.includes(member.name.toLowerCase()))); return <StaffSelect id="payment-staff" label="Paid to staff" value={values.paidStaffId} onChange={(value) => update("paidStaffId", value)} staff={assignedStaff} emptyLabel="Select assigned staff" required /> })()}
+              <div className="form-grid"><Field label="Job FN / Code" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Job FN or other work code" /><Field label={`Amount paid (${currency})`} type="number" min="0.01" step="0.01" value={values.amount} onChange={(value) => update("amount", value)} required placeholder="0.00" /></div>
+              <StaffSelect id="payment-staff" label="Paid to staff" value={values.paidStaffId} onChange={(value) => update("paidStaffId", value)} staff={staff.filter((member) => member.status === "Active")} emptyLabel="Select staff" required />
               <div className="form-grid"><Field label="Payment date" type="date" value={values.date} onChange={(value) => update("date", value)} required /><Field label="Payment reference" value={values.reference} onChange={(value) => update("reference", value)} placeholder="Optional" /></div>
               <Field label="Payment source" value={values.source} onChange={(value) => update("source", value)} placeholder="Bank transfer, cash, etc." />
-              <div className="form-note"><strong>Staff payment</strong><span> The payment is linked to the selected staff member assigned to this job. Installation completion is tracked independently.</span></div>
+              <div className="form-note"><strong>Manual payment</strong><span> Use a job FN when it exists, or any work code for other jobs. The selected staff member is paid either way.</span></div>
             </>}
             {kind === "report" && <>
               <div className="form-grid"><label className="field-label" htmlFor="report-job-fn"><span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span><select id="report-job-fn" className="field-input" value={values.fn} required onChange={(event) => update("fn", event.target.value)}><option value="">Select an assigned job</option>{jobs.filter((job) => job.status !== "Completed").map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}</select></label><label className="field-label" htmlFor="report-date"><span className="field-label-copy"><span>Report date</span></span><input id="report-date" className="field-input" value={new Date(`${values.date}T00:00:00`).toLocaleDateString("en-GB")} readOnly /></label></div>

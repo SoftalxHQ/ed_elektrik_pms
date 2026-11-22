@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ClipboardCheck,
   FileBarChart,
-  FileSpreadsheet,
   FileQuestion,
   FileText,
   LayoutDashboard,
@@ -35,7 +34,6 @@ export type PageKey =
   | "payments"
   | "payouts"
   | "reports"
-  | "imports"
   | "notifications"
   | "activity"
   | "settings"
@@ -53,7 +51,6 @@ export const PAGE_KEYS: PageKey[] = [
   "payments",
   "payouts",
   "reports",
-  "imports",
   "notifications",
   "activity",
   "settings",
@@ -90,10 +87,6 @@ const navigation = [
     items: [{ key: "reports", label: "Reports & analytics", icon: FileBarChart }],
   },
   {
-    label: "Data management",
-    items: [{ key: "imports", label: "Import Centre", icon: FileSpreadsheet }],
-  },
-  {
     label: "System",
     items: [
       { key: "notifications", label: "Notifications", icon: Bell },
@@ -115,7 +108,6 @@ const pagePermission: Partial<Record<PageKey, PermissionKey | PermissionKey[]>> 
   payments: "payments.view",
   payouts: "payments.create",
   reports: ["reports.view", "reports.create"],
-  imports: "imports.view",
 }
 
 export function canOpenPage(user: { permissions?: string[] } | null, page: PageKey) {

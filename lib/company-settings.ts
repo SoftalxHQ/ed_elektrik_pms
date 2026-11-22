@@ -12,11 +12,24 @@ export type CompanySettings = {
 }
 
 export const defaultCompanySettings: CompanySettings = {
-  name: "ED Elektriks",
+  name: "ED Elektrik",
   currency: "NGN",
   units: [...measurementUnits],
   categories: ["Drop cable", "Distribution cable", "ONT", "Patch cord", "Accessories", "Cable", "Conduit", "Protection", "General"],
   queryResponseHours: 24,
+}
+
+export function companyNameSlug(name: string) {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  return slug || "workspace"
+}
+
+export function companyTemplateFilename(name: string, kind: "job-import" | "payout-import") {
+  return `${companyNameSlug(name)}-${kind}-template.xlsx`
 }
 
 export function formatMoney(amount: number, currency = "NGN") {

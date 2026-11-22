@@ -3,7 +3,8 @@
 import { useRef, useState } from "react"
 import { AlertTriangle, Check, Download, Upload, X } from "lucide-react"
 import * as XLSX from "xlsx"
-import { formatMoney } from "@/lib/company-settings"
+import { downloadThemedTemplate } from "@/lib/xlsx-template"
+import { companyTemplateFilename, formatMoney } from "@/lib/company-settings"
 import { useCompanySettings } from "./company-settings-context"
 import type { JobRecord, StaffRecord } from "./types"
 
@@ -47,16 +48,6 @@ function safeCsv(value: unknown) {
   return `"${safe.replaceAll('"', '""')}"`
 }
 
-function downloadTemplate() {
-  const csv = ["CustomerID", "FN Number"].map((header) => safeCsv(header)).join(",")
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}\r\n`], { type: "text/csv;charset=utf-8" }))
-  const link = document.createElement("a")
-  link.href = url
-  link.download = "ed-elektriks-payout-import-template.csv"
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
 function classifyFn(fn: string, jobs: JobRecord[], staff: StaffRecord[]): PreviewRow["outcome"] {
   const job = jobs.find((entry) => entry.fn.trim().toLowerCase() === fn.toLowerCase())
   if (!job) return "Unknown FN"
@@ -73,11 +64,13 @@ function classifyFn(fn: string, jobs: JobRecord[], staff: StaffRecord[]): Previe
 export function PaymentImportDialog({
   jobs,
   staff,
+  companyName,
   onClose,
   onImport,
 }: {
   jobs: JobRecord[]
   staff: StaffRecord[]
+  companyName: string
   onClose: () => void
   onImport: (input: { filename: string; fns: string[] }) => Promise<PaymentImportResult>
 }) {
@@ -173,7 +166,7 @@ export function PaymentImportDialog({
               <p className="mt-1 text-[10px] text-[#858C87]">Looks for CustomerID, Customer Site Code or FN Number anywhere in the header row{filename ? ` · ${filename}` : ""}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="button-secondary" onClick={downloadTemplate}><Download size={14} /> Download template</button>
+              <button type="button" className="button-secondary" onClick={() => void downloadThemedTemplate(companyTemplateFilename(companyName, "payout-import"), "Payouts", ["CustomerID", "FN Number"], ["FN123456", "FN123456"])}><Download size={14} /> Download template</button>
               <input ref={inputRef} className="sr-only" type="file" accept=".xlsx,.xls,.csv" aria-label="Choose payment spreadsheet" onChange={(event) => { void readFile(event.currentTarget.files?.[0]) }} />
               <button type="button" className="button-primary" onClick={() => inputRef.current?.click()} disabled={isReading}>
                 <Upload size={14} />{isReading ? "Reading file…" : "Choose file"}

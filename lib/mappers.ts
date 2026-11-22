@@ -22,7 +22,8 @@ export type ApiDamage = DamageReport
 export type ApiPayment = {
   id: string
   reference: string
-  jobId: string
+  workCode?: string
+  jobId: string | null
   fn: string
   customer?: string
   staffId: string
@@ -120,7 +121,7 @@ export function mapPayment(payment: ApiPayment): SessionRecord {
     amountKobo: payment.amountKobo,
     paymentDate: payment.paymentDate,
     paymentSource: payment.paymentSource,
-    jobId: payment.jobId,
+    jobId: payment.jobId ?? undefined,
   }
 }
 

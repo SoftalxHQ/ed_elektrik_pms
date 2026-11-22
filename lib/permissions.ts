@@ -19,7 +19,6 @@ export const PERMISSION_KEYS = [
   "reports.create",
   "payments.view",
   "payments.create",
-  "imports.view",
   "settings.company",
   "queries.view",
   "queries.issue",
@@ -51,7 +50,6 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   "reports.create": "Create job reports",
   "payments.view": "View payments",
   "payments.create": "Record payments",
-  "imports.view": "Use Import Centre",
   "settings.company": "Edit company settings",
   "queries.view": "View staff queries",
   "queries.issue": "Issue staff queries",
@@ -82,7 +80,7 @@ export const PERMISSION_GROUPS: { label: string; keys: PermissionKey[] }[] = [
   },
   {
     label: "Money / data",
-    keys: ["payments.view", "payments.create", "imports.view"],
+    keys: ["payments.view", "payments.create"],
   },
   {
     label: "System",
@@ -107,7 +105,6 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "reports.view",
     "reports.create",
     "payments.view",
-    "imports.view",
     "settings.company",
     "queries.view",
     "queries.issue",

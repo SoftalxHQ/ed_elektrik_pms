@@ -1,9 +1,10 @@
 "use client"
 
-import { ArrowDownWideNarrow, BriefcaseBusiness, Download, Plus, Search, SlidersHorizontal, X } from "lucide-react"
+import { ArrowDownWideNarrow, BriefcaseBusiness, Download, Plus, Search, SlidersHorizontal, Upload, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import type { JobRecord, JobStatus } from "./types"
+import type { JobRecord, JobStatus, StaffRecord } from "./types"
 import type { ReportStatus, SessionRecord } from "./create-record-dialog"
+import { JobImportDialog, type JobImportResult } from "./job-import-dialog"
 import { StaffSelect } from "./staff-select"
 
 const statuses: JobStatus[] = ["Pending", "Assigned", "In Progress", "Completed", "On Hold", "Cancelled"]
@@ -23,7 +24,7 @@ function exportJobsCsv(jobs: JobRecord[]) {
   URL.revokeObjectURL(url)
 }
 
-export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canManage = true, reports = [], onCreateReport }: {
+export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canManage = true, reports = [], onCreateReport, staffDirectory = [], companyName, onImportJobs }: {
   jobs: JobRecord[]
   staff: string[]
   search: string
@@ -32,7 +33,11 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
   canManage?: boolean
   reports?: SessionRecord[]
   onCreateReport?: (jobFn: string, status?: ReportStatus) => void
+  staffDirectory?: StaffRecord[]
+  companyName: string
+  onImportJobs?: (input: { filename: string; rows: { fn: string; customer: string; status?: JobStatus; paymentStatus?: JobRecord["paymentStatus"]; installer?: string; location?: string }[] }) => Promise<JobImportResult>
 }) {
+  const [importOpen, setImportOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState("All statuses")
   const [staffFilter, setStaffFilter] = useState("All staff")
   const [paymentFilter, setPaymentFilter] = useState("All payments")
@@ -70,6 +75,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button type="button" disabled={!jobs.length} onClick={() => exportJobsCsv(filtered)} className="button-secondary disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} /> Export CSV</button>
+          {canManage && onImportJobs && <button type="button" onClick={() => setImportOpen(true)} className="button-secondary"><Upload size={14} /> Import jobs</button>}
           {canManage && <button type="button" onClick={onCreate} className="button-primary"><Plus size={16} /> New installation</button>}
         </div>
       </div>
@@ -133,6 +139,15 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         </section>
       </div>}
       <p className="text-[11px] text-[#878E89]">Job status and payment status are tracked independently.</p>
+      {importOpen && onImportJobs && (
+        <JobImportDialog
+          jobs={jobs}
+          staff={staffDirectory}
+          companyName={companyName}
+          onClose={() => setImportOpen(false)}
+          onImport={onImportJobs}
+        />
+      )}
     </div>
   )
 }
