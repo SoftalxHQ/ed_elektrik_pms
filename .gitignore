@@ -19,6 +19,10 @@ yarn-error.log*
 # env files
 .env*
 
+# Kamal
+.kamal/secrets
+/config/registry.yml
+
 # vercel
 .vercel
 

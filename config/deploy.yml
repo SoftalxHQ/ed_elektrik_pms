@@ -1,0 +1,45 @@
+# Fill in the server IP and public hosts before the first deploy.
+# From this directory: kamal setup && kamal deploy
+# DNS: point pms.example.com A → the web server.
+# Cloudflare SSL/TLS must be "Full" if you terminate TLS at kamal-proxy.
+
+service: ed_elektrik_pms
+image: alexohre/ed_elektrik_pms
+
+servers:
+  web:
+    - 192.168.0.10
+
+proxy:
+  ssl: true
+  hosts:
+    - pms.example.com
+  app_port: 3000
+  healthcheck:
+    path: /up
+    interval: 3
+    timeout: 5
+
+deploy_timeout: 120
+drain_timeout: 30
+
+registry:
+  username: alexohre
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  clear:
+    NODE_ENV: production
+    PORT: "3000"
+    HOSTNAME: "0.0.0.0"
+
+aliases:
+  shell: app exec --interactive --reuse "sh"
+  logs: app logs -f
+
+builder:
+  arch: amd64
+  args:
+    PNPM_VERSION: "12.3.4"
+    NEXT_PUBLIC_API_URL: https://api.example.com/api
