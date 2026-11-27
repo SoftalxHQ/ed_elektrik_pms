@@ -4,14 +4,23 @@ const HEADER_FILL = "171C1B"
 const ACCENT = "F36B38"
 const HEADER_FONT = "FFFFFF"
 
-export async function downloadThemedTemplate(
+export async function downloadXlsx(
   filename: string,
   sheetName: string,
   headers: string[],
-  sample: (string | number)[],
+  rows: (string | number)[][],
+  options?: { title?: string },
 ) {
   const workbook = new ExcelJS.Workbook()
+  if (options?.title) workbook.title = options.title
   const sheet = workbook.addWorksheet(sheetName)
+  if (options?.title) {
+    const titleRow = sheet.addRow([options.title])
+    titleRow.height = 24
+    if (headers.length > 1) sheet.mergeCells(1, 1, 1, headers.length)
+    titleRow.getCell(1).font = { bold: true, name: "Calibri", size: 14, color: { argb: HEADER_FILL } }
+    titleRow.getCell(1).alignment = { vertical: "middle", horizontal: "left" }
+  }
   const header = sheet.addRow(headers)
   header.height = 22
   header.eachCell((cell, index) => {
@@ -23,9 +32,12 @@ export async function downloadThemedTemplate(
     cell.font = { bold: true, color: { argb: HEADER_FONT }, name: "Calibri", size: 11 }
     cell.alignment = { vertical: "middle", horizontal: "left" }
   })
-  sheet.addRow(sample)
+  for (const row of rows) {
+    sheet.addRow(row)
+  }
   headers.forEach((_, index) => {
-    sheet.getColumn(index + 1).width = Math.max(18, String(headers[index]).length + 6)
+    const longest = rows.reduce((max, row) => Math.max(max, String(row[index] ?? "").length), String(headers[index]).length)
+    sheet.getColumn(index + 1).width = Math.min(40, Math.max(18, longest + 4))
   })
   const buffer = await workbook.xlsx.writeBuffer()
   const blob = new Blob([buffer], {
@@ -39,4 +51,13 @@ export async function downloadThemedTemplate(
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+export async function downloadThemedTemplate(
+  filename: string,
+  sheetName: string,
+  headers: string[],
+  sample: (string | number)[],
+) {
+  await downloadXlsx(filename, sheetName, headers, [sample])
 }

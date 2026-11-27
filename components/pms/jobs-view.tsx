@@ -4,24 +4,31 @@ import { ArrowDownWideNarrow, BriefcaseBusiness, Download, Plus, Search, Sliders
 import { useEffect, useMemo, useState } from "react"
 import type { JobRecord, JobStatus, StaffRecord } from "./types"
 import type { ReportStatus, SessionRecord } from "./create-record-dialog"
+import { companyDatedFilename, companyExportTitle, excelSheetName } from "@/lib/company-settings"
+import { downloadXlsx } from "@/lib/xlsx-template"
 import { JobImportDialog, type JobImportResult } from "./job-import-dialog"
 import { StaffSelect } from "./staff-select"
 
 const statuses: JobStatus[] = ["Pending", "Assigned", "In Progress", "Completed", "On Hold", "Cancelled"]
 
-function exportJobsCsv(jobs: JobRecord[]) {
-  const columns = ["fn", "customer", "phone", "location", "type", "assigned_staff", "status", "payment_status", "payment_amount_ngn", "scheduled_date", "created_at"]
-  const escape = (value: string) => {
-    const safeValue = /^[=+@\-\t\r]/.test(value) ? `'${value}` : value
-    return `"${safeValue.replaceAll('"', '""')}"`
-  }
-  const csv = [columns.join(","), ...jobs.map((job) => [job.fn, job.customer, job.phone, job.location, job.type, job.staff, job.status, job.paymentStatus, job.paymentAmountKobo == null ? "" : (job.paymentAmountKobo / 100).toFixed(2), job.scheduledDate, job.createdAt].map((value) => escape(String(value ?? ""))).join(","))].join("\r\n")
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }))
-  const link = document.createElement("a")
-  link.href = url
-  link.download = "jobs.csv"
-  link.click()
-  URL.revokeObjectURL(url)
+async function exportJobsXlsx(jobs: JobRecord[], includeClientPayment: boolean, companyName: string) {
+  const columns = ["Fn", "Customer", "Phone", "Location", "Type", "AssignedStaff", "Status", "PaymentStatus", ...(includeClientPayment ? ["ClientPayment"] : []), "PaymentAmountNgn", "ScheduledDate", "CreatedAt"]
+  const rows = jobs.map((job) => [
+    job.fn,
+    job.customer,
+    job.phone,
+    job.location,
+    job.type,
+    job.staff,
+    job.status,
+    job.paymentStatus,
+    ...(includeClientPayment ? [job.clientPaymentShare ?? "Not recorded"] : []),
+    job.paymentAmountKobo == null ? "" : (job.paymentAmountKobo / 100).toFixed(2),
+    job.scheduledDate,
+    job.createdAt,
+  ])
+  const title = companyExportTitle(companyName, "Jobs")
+  await downloadXlsx(companyDatedFilename(companyName, "jobs"), excelSheetName(title), columns, rows, { title })
 }
 
 export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canManage = true, reports = [], onCreateReport, staffDirectory = [], companyName, onImportJobs }: {
@@ -49,7 +56,10 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
       .filter((job) => !term || `${job.fn} ${job.customer} ${job.staff} ${job.location}`.toLowerCase().includes(term))
       .filter((job) => statusFilter === "All statuses" || job.status === statusFilter)
       .filter((job) => staffFilter === "All staff" || job.staff.split(",").some((name) => name.trim() === staffFilter))
-      .filter((job) => paymentFilter === "All payments" || job.paymentStatus === paymentFilter)
+      .filter((job) => {
+        if (paymentFilter === "Pending 20%") return job.clientPaymentShare === "80%"
+        return paymentFilter === "All payments" || job.paymentStatus === paymentFilter
+      })
       .sort((a, b) => sortNewest ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt))
   }, [jobs, search, statusFilter, staffFilter, paymentFilter, sortNewest])
   const filtered = useMemo(() => allFiltered.filter((job) => paymentFilter !== "Not recorded" || job.paymentStatus === "Not recorded"), [allFiltered, paymentFilter])
@@ -69,12 +79,12 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
     <div className="flex flex-col gap-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="section-kicker">OPERATIONS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Jobs</h2>
+          <p className="section-kicker">{companyName.toUpperCase()} · OPERATIONS</p>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{companyName} jobs</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">{canManage ? "Create, assign and track every job by its unique FN." : "View your assigned jobs and report completed field work."}</p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button type="button" disabled={!jobs.length} onClick={() => exportJobsCsv(filtered)} className="button-secondary disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} /> Export CSV</button>
+          <button type="button" disabled={!jobs.length} onClick={() => { void exportJobsXlsx(filtered, canManage, companyName) }} className="button-secondary disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} /> Export XLSX</button>
           {canManage && onImportJobs && <button type="button" onClick={() => setImportOpen(true)} className="button-secondary"><Upload size={14} /> Import jobs</button>}
           {canManage && <button type="button" onClick={onCreate} className="button-primary"><Plus size={16} /> New job</button>}
         </div>
@@ -95,7 +105,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
             emptyLabel="All staff"
           />
           <label className="sr-only" htmlFor="payment-status-filter">Filter by payment status</label>
-          <select id="payment-status-filter" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)} className="filter-select"><option>All payments</option><option>Not recorded</option><option>Unpaid</option><option>Partially Paid</option><option>Paid</option></select>
+          <select id="payment-status-filter" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)} className="filter-select"><option>All payments</option><option>Not recorded</option><option>Unpaid</option><option>Partially Paid</option><option>Paid</option>{canManage ? <option>Pending 20%</option> : null}</select>
           <span className="ml-1 hidden items-center gap-1.5 text-[11px] text-[#8A908C] md:inline-flex"><SlidersHorizontal size={13} /> Filters apply to listed jobs</span>
         </div>
         <button type="button" onClick={() => setSortNewest((value) => !value)} className="button-secondary h-9"><ArrowDownWideNarrow size={14} /> {sortNewest ? "Newest first" : "Oldest first"}</button>
@@ -108,7 +118,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         </div>
         {filtered.length ? <div className="overflow-x-auto">
           <table className="data-table min-w-[850px]">
-            <thead><tr><th>FN / Customer</th><th>Installation</th><th>Assigned staff</th><th>Scheduled date</th><th>Job status</th><th>Payment status</th></tr></thead>
+            <thead><tr><th>FN / Customer</th><th>Installation</th><th>Assigned staff</th><th>Scheduled date</th><th>Job status</th><th>Payment status</th>{canManage ? <th>Client payment</th> : null}</tr></thead>
             <tbody>{filtered.map((job) => <tr key={job.id}>
               <td><button type="button" onClick={() => setSelectedJobId(job.id)} className="text-left" aria-label={`View job details for ${job.fn}`}><span className="block font-semibold text-[#252C28] underline decoration-transparent underline-offset-2 hover:decoration-current">{job.fn}</span><span className="mt-1 block text-[11px] text-[#7C847E]">{job.customer}</span></button></td>
               <td><span className="font-medium text-[#434A46]">{job.type || "—"}</span><span className="mt-1 block max-w-[180px] truncate text-[11px] text-[#8A908C]">{job.location || "Location not provided"}</span></td>
@@ -116,6 +126,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
               <td>{job.scheduledDate ? new Date(`${job.scheduledDate}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
               <td>{canManage ? <><label className="sr-only" htmlFor={`status-${job.id}`}>Job status for {job.fn}</label><select id={`status-${job.id}`} value={job.status} onChange={(event) => onUpdateStatus(job.id, event.target.value as JobStatus)} className="status-select" data-status={job.status}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></> : <span className="status-badge" data-status={job.status}>{job.status}</span>}</td>
               <td><span className="status-badge" data-status={job.paymentStatus}>{job.paymentStatus}</span></td>
+              {canManage ? <td><span className="status-badge">{job.clientPaymentShare === "80%" ? "80% · 20% pending" : job.clientPaymentShare === "100%" ? "Complete (100%)" : "Not recorded"}</span></td> : null}
             </tr>)}</tbody>
           </table>
         </div> : <div className="flex flex-col items-center px-5 py-14 text-center">
@@ -130,7 +141,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         <section role="dialog" aria-modal="true" aria-labelledby="job-detail-title" className="dialog-panel w-full max-w-[760px]">
           <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><div><p className="section-kicker">JOB RECORD</p><h2 id="job-detail-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{selectedJob.fn} · {selectedJob.customer}</h2><p className="mt-1 text-[10px] text-[#838A85]">{selectedJob.staff || "No staff assigned"}</p></div><button type="button" onClick={() => setSelectedJobId(null)} className="icon-button" aria-label="Close job details"><X size={17} /></button></div>
           <div className="max-h-[calc(100dvh-130px)] overflow-y-auto px-5 py-5 sm:px-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><DetailValue label="Customer phone" value={selectedJob.phone || "Not provided"} /><DetailValue label="Installation type" value={selectedJob.type || "Not provided"} /><DetailValue label="Location" value={selectedJob.location || "Not provided"} /><DetailValue label="Scheduled date" value={selectedJob.scheduledDate || "Not scheduled"} /><DetailValue label="Job status" value={selectedJob.status} /><DetailValue label="Payment status" value={selectedJob.paymentStatus} /></div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><DetailValue label="Customer phone" value={selectedJob.phone || "Not provided"} /><DetailValue label="Installation type" value={selectedJob.type || "Not provided"} /><DetailValue label="Location" value={selectedJob.location || "Not provided"} /><DetailValue label="Scheduled date" value={selectedJob.scheduledDate || "Not scheduled"} /><DetailValue label="Job status" value={selectedJob.status} /><DetailValue label="Payment status" value={selectedJob.paymentStatus} />{canManage ? <DetailValue label="Client payment" value={selectedJob.clientPaymentShare === "80%" ? "80% received · 20% pending" : selectedJob.clientPaymentShare === "100%" ? "Complete (100%)" : "Not recorded"} /> : null}</div>
             {!canManage && onCreateReport && selectedJob.status !== "Completed" && <button type="button" className="button-primary mt-4" onClick={() => { setSelectedJobId(null); onCreateReport(selectedJob.fn, "Completed") }}>Report job completion</button>}
             <div className="mt-6"><div className="flex items-center justify-between gap-3"><div><h3 className="text-xs font-semibold text-[#303733]">Daily report history</h3><p className="mt-1 text-[10px] text-[#838A85]">Each visit remains a separate entry against this FN.</p></div><span className="status-badge">{selectedJobReports.length} {selectedJobReports.length === 1 ? "report" : "reports"}</span></div>
               {selectedJobReports.length ? <div className="mt-3 flex flex-col gap-2">{selectedJobReports.map((report) => <article key={report.id} className="rounded-md border border-[#E9E9E3] bg-white p-3.5 sm:p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-semibold text-[#303733]">{report.reference || "Installation report"} · {report.staffName || "Assigned staff"}</p><p className="mt-1 text-[10px] text-[#838A85]">{report.secondary} · Installation {report.installationDate || "date not recorded"}</p></div><span className="status-badge" data-status={report.status}>{report.status}</span></div><p className="mt-3 whitespace-pre-wrap text-[11px] leading-relaxed text-[#59615B]">{report.detail}</p>{report.materialsUsed && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Materials:</strong> {report.materialsUsed}</p>}{report.challenges && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Challenges:</strong> {report.challenges}</p>}{report.remarks && <p className="mt-2 text-[10px] text-[#737A75]"><strong className="text-[#454D47]">Remarks:</strong> {report.remarks}</p>}</article>)}</div> : <div className="mt-3 rounded-md border border-dashed border-[#E5E5DF] bg-[#FBFAF7] px-4 py-7 text-center text-[11px] text-[#858C87]">No daily reports have been added to this job yet.</div>}

@@ -1,16 +1,18 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import { Bell, CircleDollarSign, ClipboardList, Package, Plus, ShieldAlert, Upload, UsersRound, Wrench } from "lucide-react"
+import { useMemo, useState, type ReactNode } from "react"
+import { Bell, CircleDollarSign, ClipboardList, Download, Package, Plus, ShieldAlert, Upload, UsersRound, Wrench } from "lucide-react"
 import type { PageKey } from "./sidebar"
 import { staffRoles, type DamageReport, type MaterialRecord, type StaffQuery, type StaffRecord, type JobRecord, type StockMovement } from "./types"
 import type { SessionRecord, RecordKind } from "./create-record-dialog"
 import { CompanySettingsCard } from "./company-settings-card"
 import { useCompanySettings } from "./company-settings-context"
 import { PaymentImportDialog, type PaymentImportResult } from "./payment-import-dialog"
+import { PaginationBar } from "./pagination-bar"
 import { StaffProfileDialog, StaffProfilePanel } from "./staff-profile-panel"
 import { StaffRowMenu } from "./staff-row-menu"
-import { formatMoney, type CompanySettings } from "@/lib/company-settings"
+import { companyDatedFilename, companyExportTitle, excelSheetName, formatMoney, type CompanySettings } from "@/lib/company-settings"
+import { downloadXlsx } from "@/lib/xlsx-template"
 import type { WorkspaceNotice } from "@/lib/workspace-notices"
 
 interface ModuleViewProps {
@@ -25,7 +27,7 @@ interface ModuleViewProps {
   reports: SessionRecord[]
   onCreate: (kind: RecordKind) => void
   canCreate?: boolean
-  onImportPayments?: (input: { filename: string; fns: string[] }) => Promise<PaymentImportResult>
+  onImportPayments?: (input: { filename: string; fns: string[]; clientShareByFn: Record<string, "80" | "20"> }) => Promise<PaymentImportResult>
   pendingPayoutCount?: number
   onOpenPayouts?: () => void
   onUpdateStaff: (id: string, status: StaffRecord["status"]) => void
@@ -55,6 +57,121 @@ const configuration: Record<Exclude<PageKey, "overview" | "jobs" | "activity" | 
   settings: { title: "Account settings", kicker: "YOUR PROFILE", description: "Your staff profile, jobs, custody, payments and password.", icon: Wrench },
 }
 
+const PAYMENTS_PAGE_SIZE = 15
+
+async function exportPaymentsXlsx(rows: SessionRecord[], jobs: JobRecord[], includeClientPayment: boolean, companyName: string) {
+  const columns = ["Fn", "Customer", "Staff", "Reference", "Amount", "PaymentDate", "JobPaymentStatus", ...(includeClientPayment ? ["ClientPayment"] : [])]
+  const data = rows.map((entry) => {
+    const job = jobs.find((item) => item.fn.trim().toLowerCase() === entry.primary.trim().toLowerCase())
+    return [
+      entry.primary,
+      entry.customer || "",
+      entry.staffName || "",
+      entry.secondary,
+      ((entry.amountKobo ?? 0) / 100).toFixed(2),
+      entry.paymentDate || entry.createdAt,
+      entry.status,
+      ...(includeClientPayment ? [job?.clientPaymentShare ?? "Not recorded"] : []),
+    ]
+  })
+  const title = companyExportTitle(companyName, "Payments")
+  await downloadXlsx(companyDatedFilename(companyName, "payments"), excelSheetName(title), columns, data, { title })
+}
+
+function PaymentsHistory({
+  payments,
+  jobs,
+  canCreate,
+  company,
+  onCreate,
+}: {
+  payments: SessionRecord[]
+  jobs: JobRecord[]
+  canCreate: boolean
+  company: CompanySettings
+  onCreate: () => void
+}) {
+  const [search, setSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("All statuses")
+  const [pageIndex, setPageIndex] = useState(1)
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return payments.filter((entry) => {
+      const haystack = `${entry.primary} ${entry.customer ?? ""} ${entry.staffName ?? ""} ${entry.secondary}`.toLowerCase()
+      const matchesTerm = !term || haystack.includes(term)
+      const matchesStatus = statusFilter === "All statuses" || entry.status === statusFilter
+      return matchesTerm && matchesStatus
+    })
+  }, [payments, search, statusFilter])
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAYMENTS_PAGE_SIZE))
+  const safePage = Math.min(pageIndex, pageCount)
+  const visible = filtered.slice((safePage - 1) * PAYMENTS_PAGE_SIZE, safePage * PAYMENTS_PAGE_SIZE)
+
+  return (
+    <>
+      <div className="flex flex-col gap-2 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center">
+        <label className="sr-only" htmlFor="payment-search">Search payments</label>
+        <input id="payment-search" className="field-input sm:max-w-xs" value={search} onChange={(event) => { setSearch(event.target.value); setPageIndex(1) }} placeholder="Search FN, customer, staff or reference" />
+        <label className="sr-only" htmlFor="payment-status-filter">Filter by job payment status</label>
+        <select id="payment-status-filter" className="filter-select" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPageIndex(1) }}>
+          <option>All statuses</option>
+          <option>Paid</option>
+          <option>Unpaid</option>
+          <option>Partially Paid</option>
+        </select>
+        <button type="button" className="button-secondary sm:ml-auto" disabled={!filtered.length} onClick={() => { void exportPaymentsXlsx(filtered, jobs, canCreate, company.name) }}>
+          <Download size={14} /> Export XLSX
+        </button>
+      </div>
+      <section className="surface-card overflow-hidden">
+        <div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
+          <h3 className="text-sm font-semibold text-[#202623]">Payment history</h3>
+          <p className="mt-1 text-[11px] text-[#838A85]">{filtered.length} of {payments.length} records · payments to staff; job completion remains a separate status.</p>
+        </div>
+        {visible.length ? (
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[800px]">
+              <thead>
+                <tr>
+                  <th>FN / Customer</th>
+                  <th>Staff</th>
+                  <th>Payment reference</th>
+                  <th>Amount</th>
+                  <th>Payment date</th>
+                  <th>Job payment status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>
+                      <span className="font-semibold text-[#252C28]">{entry.primary}</span>
+                      <span className="mt-1 block text-[11px] text-[#8A908C]">{entry.customer || "—"}</span>
+                    </td>
+                    <td>{entry.staffName || "—"}</td>
+                    <td>{entry.secondary}</td>
+                    <td>{formatMoney((entry.amountKobo ?? 0) / 100, company.currency)}</td>
+                    <td>{entry.paymentDate ? new Date(`${entry.paymentDate}T12:00:00`).toLocaleDateString("en-GB") : new Date(entry.createdAt).toLocaleDateString("en-GB")}</td>
+                    <td><span className="status-badge" data-status={entry.status}>{entry.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyPanel
+            icon={CircleDollarSign}
+            title={payments.length ? "No payments match these filters" : "No staff payments"}
+            description={payments.length ? "Adjust the search or status filter to see your records." : "Record a payment to the staff assigned to an installation FN. Unknown amounts are never assumed."}
+            action={!payments.length && canCreate ? { label: "Record payment", onClick: onCreate } : undefined}
+          />
+        )}
+      </section>
+      {filtered.length > 0 ? <PaginationBar page={safePage} pageCount={pageCount} onPageChange={setPageIndex} /> : null}
+    </>
+  )
+}
+
 function EmptyPanel({ icon: Icon, title, description, action }: { icon: typeof Package; title: string; description: string; action?: { label: string; onClick: () => void } }) {
   return <div className="flex flex-col items-center px-5 py-14 text-center"><span className="flex size-11 items-center justify-center rounded-full border border-[#EAEAE3] bg-[#FBFAF7] text-[#858C87]"><Icon size={19} strokeWidth={1.7} /></span><p className="mt-3 text-xs font-semibold text-[#343B37]">{title}</p><p className="mt-1 max-w-[360px] text-[11px] leading-relaxed text-[#858C87]">{description}</p>{action && <button type="button" className="button-secondary mt-4" onClick={action.onClick}><Plus size={14} />{action.label}</button>}</div>
 }
@@ -77,14 +194,14 @@ export function ModuleView({ page, jobs, staff, catalog, movements, damageReport
   const profileStaff = staff.find((member) => member.id === profileStaffId)
   if (page === "overview" || page === "jobs" || page === "reports" || page === "activity" || page === "payouts" || page === "queries" || page === "materials" || page === "issuance" || page === "returns" || page === "damage" || page === "ledger") return null
   const config = configuration[page]
-  const heading = <Heading title={config.title} kicker={page === "payments" ? `PAYMENT TRACKING · ${company.currency}` : config.kicker} description={config.description} action={canCreate ? config.action : undefined} extra={page === "payments" && canCreate ? <>
+  const heading = <Heading title={page === "payments" ? `${company.name} payments` : config.title} kicker={page === "payments" ? `PAYMENT TRACKING · ${company.currency}` : config.kicker} description={config.description} action={canCreate ? config.action : undefined} extra={page === "payments" && canCreate ? <>
     {onImportPayments ? <button type="button" className="button-secondary" onClick={() => setImportPaymentsOpen(true)}><Upload size={16} /> Import payments</button> : null}
     {pendingPayoutCount > 0 && onOpenPayouts ? <button type="button" className="button-secondary" onClick={onOpenPayouts}>View pending payouts{pendingPayoutCount ? ` (${pendingPayoutCount})` : ""}</button> : null}
   </> : undefined} onCreate={onCreate} />
 
-  if (page === "staff") return <div className="flex flex-col gap-5">{heading}<div className="flex flex-col gap-2 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center"><label className="sr-only" htmlFor="staff-search">Search staff</label><input id="staff-search" className="field-input sm:max-w-xs" value={staffSearch} onChange={(event) => { setStaffSearch(event.target.value); setStaffPageIndex(1) }} placeholder="Search name, email or staff ID" /><label className="sr-only" htmlFor="staff-role-filter">Filter by role</label><select id="staff-role-filter" className="filter-select" value={staffRoleFilter} onChange={(event) => { setStaffRoleFilter(event.target.value); setStaffPageIndex(1) }}><option>All roles</option>{staffRoles.map((role) => <option key={role}>{role}</option>)}</select><label className="sr-only" htmlFor="staff-status-filter">Filter by account status</label><select id="staff-status-filter" className="filter-select" value={staffStatusFilter} onChange={(event) => { setStaffStatusFilter(event.target.value); setStaffPageIndex(1) }}><option>All statuses</option><option>Active</option><option>Pending activation</option><option>Suspended</option></select><span className="ml-auto text-[10px] text-[#838A85]">{filteredStaff.length} results</span></div><section className="surface-card overflow-hidden"><div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><h3 className="text-sm font-semibold text-[#202623]">Staff directory</h3><p className="mt-1 text-[11px] text-[#838A85]">{filteredStaff.length} of {staff.length} staff members</p></div>{filteredStaff.length ? <div className="overflow-x-auto"><table className="data-table min-w-[1080px]"><thead><tr><th>Staff</th><th>Contact</th><th>Role</th><th>Supervisor</th><th>Completed</th><th>Paid</th><th>Unpaid</th><th>Queries</th><th>Account status</th><th className="w-12"><span className="sr-only">Actions</span></th></tr></thead><tbody>{visibleStaff.map((staff) => { const assignedJobs = jobs.filter((job) => job.staffIds?.includes(staff.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === staff.name.toLowerCase())); return <tr key={staff.id}><td><span className="font-semibold text-[#252C28]">{staff.name}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{staff.staffId}</span></td><td><span>{staff.email}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{staff.phone || "No phone provided"}</span></td><td>{staff.role}</td><td>{staff.supervisor || "—"}</td><td>{assignedJobs.filter((job) => job.status === "Completed").length}</td><td>{assignedJobs.filter((job) => job.paymentStatus === "Paid").length}</td><td>{assignedJobs.filter((job) => job.paymentStatus === "Unpaid").length}</td><td>{(queries ?? []).filter((query) => query.staffId === staff.id && query.status === "Approved").length}</td><td>{canManageStaff ? <><label className="sr-only" htmlFor={`staff-status-${staff.id}`}>Account status for {staff.name}</label><select id={`staff-status-${staff.id}`} className="status-select" data-status={staff.status} value={staff.status} onChange={(event) => onUpdateStaff(staff.id, event.target.value as StaffRecord["status"])}><option>Active</option><option>Pending activation</option><option>Suspended</option></select></> : <span className="status-badge" data-status={staff.status}>{staff.status}</span>}</td><td><StaffRowMenu member={staff} canManageStaff={canManageStaff} canIssueQuery={canIssueQuery} onEdit={onEditStaff} onIssueQuery={onIssueQuery} onView={() => setProfileStaffId(staff.id)} /></td></tr> })}</tbody></table></div> : <EmptyPanel icon={UsersRound} title="No staff members yet" description="Add a staff member. A temporary password is emailed so they can sign in. There is no public sign-up." action={{ label: "Add staff", onClick: () => onCreate("staff") }} />}</section>{profileStaff && <StaffProfileDialog member={profileStaff} jobs={jobs} catalog={catalog} movements={movements} damageReports={damageReports} payments={payments} reports={reports} queries={queries} onClose={() => setProfileStaffId(null)} />} {pageCount > 1 && <div className="flex items-center justify-between gap-3"><p className="text-[11px] text-[#737A75]">Page {Math.min(staffPageIndex, pageCount)} of {pageCount}</p><div className="flex gap-2"><button type="button" className="button-secondary !min-h-8" disabled={staffPageIndex <= 1} onClick={() => setStaffPageIndex((current) => Math.max(1, current - 1))}>Previous</button><button type="button" className="button-secondary !min-h-8" disabled={staffPageIndex >= pageCount} onClick={() => setStaffPageIndex((current) => Math.min(pageCount, current + 1))}>Next</button></div></div>}<p className="text-[11px] text-[#878E89]">Suspending an account blocks further access until it is set back to Active.</p></div>
+  if (page === "staff") return <div className="flex flex-col gap-5">{heading}<div className="flex flex-col gap-2 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center"><label className="sr-only" htmlFor="staff-search">Search staff</label><input id="staff-search" className="field-input sm:max-w-xs" value={staffSearch} onChange={(event) => { setStaffSearch(event.target.value); setStaffPageIndex(1) }} placeholder="Search name, email or staff ID" /><label className="sr-only" htmlFor="staff-role-filter">Filter by role</label><select id="staff-role-filter" className="filter-select" value={staffRoleFilter} onChange={(event) => { setStaffRoleFilter(event.target.value); setStaffPageIndex(1) }}><option>All roles</option>{staffRoles.map((role) => <option key={role}>{role}</option>)}</select><label className="sr-only" htmlFor="staff-status-filter">Filter by account status</label><select id="staff-status-filter" className="filter-select" value={staffStatusFilter} onChange={(event) => { setStaffStatusFilter(event.target.value); setStaffPageIndex(1) }}><option>All statuses</option><option>Active</option><option>Pending activation</option><option>Suspended</option></select><span className="ml-auto text-[10px] text-[#838A85]">{filteredStaff.length} results</span></div><section className="surface-card overflow-hidden"><div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><h3 className="text-sm font-semibold text-[#202623]">Staff directory</h3><p className="mt-1 text-[11px] text-[#838A85]">{filteredStaff.length} of {staff.length} staff members</p></div>{filteredStaff.length ? <div className="overflow-x-auto"><table className="data-table min-w-[1080px]"><thead><tr><th>Staff</th><th>Contact</th><th>Role</th><th>Supervisor</th><th>Completed</th><th>Paid</th><th>Unpaid</th><th>Queries</th><th>Account status</th><th className="w-12"><span className="sr-only">Actions</span></th></tr></thead><tbody>{visibleStaff.map((staff) => { const assignedJobs = jobs.filter((job) => job.staffIds?.includes(staff.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === staff.name.toLowerCase())); return <tr key={staff.id}><td><span className="font-semibold text-[#252C28]">{staff.name}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{staff.staffId}</span></td><td><span>{staff.email}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{staff.phone || "No phone provided"}</span></td><td>{staff.role}</td><td>{staff.supervisor || "—"}</td><td>{assignedJobs.filter((job) => job.status === "Completed").length}</td><td>{assignedJobs.filter((job) => job.paymentStatus === "Paid").length}</td><td>{assignedJobs.filter((job) => job.paymentStatus === "Unpaid").length}</td><td>{(queries ?? []).filter((query) => query.staffId === staff.id && query.status === "Approved").length}</td><td>{canManageStaff ? <><label className="sr-only" htmlFor={`staff-status-${staff.id}`}>Account status for {staff.name}</label><select id={`staff-status-${staff.id}`} className="status-select" data-status={staff.status} value={staff.status} onChange={(event) => onUpdateStaff(staff.id, event.target.value as StaffRecord["status"])}><option>Active</option><option>Pending activation</option><option>Suspended</option></select></> : <span className="status-badge" data-status={staff.status}>{staff.status}</span>}</td><td><StaffRowMenu member={staff} canManageStaff={canManageStaff} canIssueQuery={canIssueQuery} onEdit={onEditStaff} onIssueQuery={onIssueQuery} onView={() => setProfileStaffId(staff.id)} /></td></tr> })}</tbody></table></div> : <EmptyPanel icon={UsersRound} title="No staff members yet" description="Add a staff member. A temporary password is emailed so they can sign in. There is no public sign-up." action={{ label: "Add staff", onClick: () => onCreate("staff") }} />}</section>{profileStaff && <StaffProfileDialog member={profileStaff} jobs={jobs} catalog={catalog} movements={movements} damageReports={damageReports} payments={payments} reports={reports} queries={queries} onClose={() => setProfileStaffId(null)} />} <PaginationBar page={Math.min(staffPageIndex, pageCount)} pageCount={pageCount} onPageChange={setStaffPageIndex} /><p className="text-[11px] text-[#878E89]">Suspending an account blocks further access until it is set back to Active.</p></div>
 
-  if (page === "payments") return <div className="flex flex-col gap-5">{heading}{importPaymentsOpen && onImportPayments && <PaymentImportDialog jobs={jobs} staff={staff} companyName={company.name} onClose={() => setImportPaymentsOpen(false)} onImport={onImportPayments} />}<div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><SmallMetric label="Payment records" value={payments.length} /><SmallMetric label="Paid jobs" value={new Set(payments.filter((entry) => entry.status === "Paid").map((entry) => entry.jobId || entry.primary)).size} /><SmallMetric label="Paid to staff" value={formatMoney(payments.reduce((sum, entry) => sum + (entry.amountKobo ?? 0) / 100, 0), company.currency)} /></div><section className="surface-card overflow-hidden"><div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><h3 className="text-sm font-semibold text-[#202623]">Payment history</h3><p className="mt-1 text-[11px] text-[#838A85]">Payments to staff; job completion remains a separate status.</p></div>{payments.length ? <div className="overflow-x-auto"><table className="data-table min-w-[800px]"><thead><tr><th>FN / Customer</th><th>Staff</th><th>Payment reference</th><th>Amount</th><th>Payment date</th><th>Job payment status</th></tr></thead><tbody>{payments.map((entry) => <tr key={entry.id}><td><span className="font-semibold text-[#252C28]">{entry.primary}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{entry.customer || "—"}</span></td><td>{entry.staffName || "—"}</td><td>{entry.secondary}</td><td>{formatMoney((entry.amountKobo ?? 0) / 100, company.currency)}</td><td>{entry.paymentDate ? new Date(`${entry.paymentDate}T12:00:00`).toLocaleDateString("en-GB") : new Date(entry.createdAt).toLocaleDateString("en-GB")}</td><td><span className="status-badge" data-status={entry.status}>{entry.status}</span></td></tr>)}</tbody></table></div> : <EmptyPanel icon={CircleDollarSign} title="No staff payments" description="Record a payment to the staff assigned to an installation FN. Unknown amounts are never assumed." action={canCreate ? { label: "Record payment", onClick: () => onCreate("payment") } : undefined} />}</section></div>
+  if (page === "payments") return <div className="flex flex-col gap-5">{heading}{importPaymentsOpen && onImportPayments && <PaymentImportDialog jobs={jobs} staff={staff} companyName={company.name} onClose={() => setImportPaymentsOpen(false)} onImport={onImportPayments} />}<div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${canCreate ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}><SmallMetric label="Payment records" value={payments.length} /><SmallMetric label="Paid jobs" value={new Set(payments.filter((entry) => entry.status === "Paid").map((entry) => entry.jobId || entry.primary)).size} /><SmallMetric label="Paid to staff" value={formatMoney(payments.reduce((sum, entry) => sum + (entry.amountKobo ?? 0) / 100, 0), company.currency)} />{canCreate ? <SmallMetric label="Awaiting remaining 20%" value={jobs.filter((job) => job.clientPaymentShare === "80%").length} /> : null}</div><PaymentsHistory payments={payments} jobs={jobs} canCreate={canCreate} company={company} onCreate={() => onCreate("payment")} /></div>
 
 
   if (page === "notifications") {

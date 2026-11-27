@@ -91,6 +91,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
   const awaitingAssignment = jobs.filter((job) => job.status === "Assigned").length
   const paid = jobs.filter((job) => job.paymentStatus === "Paid").length
   const unpaid = jobs.filter((job) => job.paymentStatus === "Unpaid").length
+  const awaitingRemainder = jobs.filter((job) => job.clientPaymentShare === "80%").length
   const activeJobs = jobs.filter((job) => job.status !== "Cancelled")
 
   return (
@@ -153,6 +154,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
           <div className="flex flex-col gap-0 px-5 sm:px-6">
             <SnapshotRow icon={CircleDollarSign} label="Jobs with staff payment" value={`${paid}`} note={`${formatMoney(amountPaidToStaff, company.currency)} recorded`} onClick={() => onOpenPage("payments")} />
             <SnapshotRow icon={ArrowDownRight} label="Jobs unpaid to staff" value={`${unpaid}`} note="Outstanding staff payments" onClick={() => onOpenPage("payments")} />
+            <SnapshotRow icon={CircleDollarSign} label="Awaiting remaining 20%" value={`${awaitingRemainder}`} note="Client 80% received, remainder pending" onClick={() => onOpenPage("payments")} />
             <SnapshotRow icon={Package} label="Materials consumed" value={String(usageCount)} note={usageCount ? "Movement lines recorded" : "No usage recorded"} onClick={() => onOpenPage("ledger")} />
             <SnapshotRow icon={ShieldAlert} label="Damage approvals pending" value={String(pendingDamageCount)} note={`${approvedDamageCount} reports approved`} onClick={() => onOpenPage("damage")} />
           </div>

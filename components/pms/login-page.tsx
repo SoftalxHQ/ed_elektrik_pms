@@ -51,12 +51,13 @@ export function LoginPage() {
     const form = new FormData(event.currentTarget)
     const email = String(form.get("email") ?? "")
     const password = String(form.get("password") ?? "")
+    const website = String(form.get("website") ?? "")
     setPending(true)
     setFeedback("")
     try {
       const tokens = await api<TokenResponse>("/auth/token", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, website }),
       })
       if (tokens.mfaRequired && tokens.challengeId) {
         setChallengeId(tokens.challengeId)
@@ -101,12 +102,13 @@ export function LoginPage() {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const code = String(form.get("code") ?? "").replace(/\D/g, "")
+    const website = String(form.get("website") ?? "")
     setPending(true)
     setFeedback("")
     try {
       const tokens = await api<{ accessToken: string }>("/auth/otp", {
         method: "POST",
-        body: JSON.stringify({ challengeId, code }),
+        body: JSON.stringify({ challengeId, code, website }),
       })
       await completeSignIn(tokens.accessToken)
     } catch (error) {
@@ -194,6 +196,7 @@ export function LoginPage() {
               </div>
               <form onSubmit={submitOtp} className="mt-8 flex flex-col gap-5">
                 {feedback ? <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
+                <HoneypotField />
                 <label htmlFor="login-code" className="field-label !gap-2 text-[11px]">
                   <span>Verification code</span>
                   <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} placeholder="000000" className="field-input !min-h-11 !rounded-md !text-center !text-lg !tracking-[0.4em]" />
@@ -214,6 +217,7 @@ export function LoginPage() {
 
               <form onSubmit={submitLogin} className="mt-8 flex flex-col gap-5">
                 {feedback ? <p role="alert" aria-live="polite" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
+                <HoneypotField />
                 <label htmlFor="login-email" className="field-label !gap-2 text-[11px]">
                   <span>Email address</span>
                   <span className="relative flex items-center">
@@ -249,6 +253,15 @@ export function LoginPage() {
         </footer>
       </section>
     </main>
+  )
+}
+
+function HoneypotField() {
+  return (
+    <div className="absolute -left-[10000px] h-0 w-0 overflow-hidden" aria-hidden="true">
+      <label htmlFor="company-website">Company website</label>
+      <input id="company-website" name="website" tabIndex={-1} autoComplete="off" />
+    </div>
   )
 }
 

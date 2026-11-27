@@ -27,6 +27,7 @@ export interface SessionRecord {
   amountKobo?: number
   paymentDate?: string
   paymentSource?: string
+  clientShare?: "80" | "20" | "100"
   staffName?: string
   jobId?: string
   installationDate?: string
@@ -110,6 +111,7 @@ export function CreateRecordDialog({
     amount: "",
     reference: "",
     paidStaffId: "",
+    clientShare: "",
     work: "",
     status: kind === "job" ? "Pending" : kind === "staff" ? "Active" : "Pending activation",
     paymentStatus: "Not recorded",
@@ -246,7 +248,29 @@ export function CreateRecordDialog({
         setError("Enter a payment greater than zero.")
         return
       }
-      await onSave({ kind, value: { id, primary: values.fn.trim(), secondary: values.reference.trim() || "No reference", detail: String(amount), amountKobo, paymentDate: values.date, reference: values.reference.trim(), paymentSource: values.source.trim(), staffId: paidStaff.id, staffName: paidStaff.name, status: "Recorded", createdAt: new Date(`${values.date}T00:00:00`).toISOString() } })
+      if (values.clientShare !== "80" && values.clientShare !== "20" && values.clientShare !== "100") {
+        setError("Choose 80%, 20% remainder, or 100% full client payment.")
+        return
+      }
+      const matchedJob = jobs.find((entry) => entry.fn.trim().toLowerCase() === values.fn.trim().toLowerCase())
+      if (!matchedJob) {
+        setError("Client payment share needs a known job FN.")
+        return
+      }
+      const currentShare = matchedJob.clientPaymentShare ?? "Not recorded"
+      if (currentShare === "100%") {
+        setError("Client payment complete")
+        return
+      }
+      if (values.clientShare === "20" && currentShare !== "80%") {
+        setError("No 80% recorded yet")
+        return
+      }
+      if (values.clientShare === "80" && currentShare === "80%") {
+        setError("Already 80% recorded")
+        return
+      }
+      await onSave({ kind, value: { id, primary: values.fn.trim(), secondary: values.reference.trim() || "No reference", detail: String(amount), amountKobo, paymentDate: values.date, reference: values.reference.trim(), paymentSource: values.source.trim(), clientShare: values.clientShare, staffId: paidStaff.id, staffName: paidStaff.name, status: "Recorded", createdAt: new Date(`${values.date}T00:00:00`).toISOString() } })
       return
     }
 
@@ -319,9 +343,31 @@ export function CreateRecordDialog({
             {kind === "payment" && <>
               <div className="form-grid"><Field label="Job FN / Code" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="Job FN or other work code" /><Field label={`Amount paid (${currency})`} type="number" min="0.01" step="0.01" value={values.amount} onChange={(value) => update("amount", value)} required placeholder="0.00" /></div>
               <StaffSelect id="payment-staff" label="Paid to staff" value={values.paidStaffId} onChange={(value) => update("paidStaffId", value)} staff={staff.filter((member) => member.status === "Active")} emptyLabel="Select staff" required />
+              {(() => {
+                const matchedJob = jobs.find((entry) => entry.fn.trim().toLowerCase() === values.fn.trim().toLowerCase())
+                const share = matchedJob?.clientPaymentShare ?? (matchedJob ? "Not recorded" : undefined)
+                const complete = share === "100%"
+                const label = share === "80%" ? "80% received · 20% pending" : share === "100%" ? "Complete (100%)" : share ? "Not recorded" : "Enter a known job FN"
+                return <>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-[#737A75]">Current client payment</span>
+                    <span className="status-badge">{label}</span>
+                  </div>
+                  <label className="field-label" htmlFor="payment-client-share">
+                    <span className="field-label-copy"><span>Client payment tranche</span><span className="field-required" aria-hidden="true">*</span></span>
+                    <select id="payment-client-share" className="field-input" required={!complete} disabled={complete} value={values.clientShare} onChange={(event) => update("clientShare", event.target.value)}>
+                      <option value="">Select 80%, 20% remainder, or 100%</option>
+                      <option value="80">80% (first payment)</option>
+                      <option value="20">20% remainder (complete to 100%)</option>
+                      <option value="100">100% (full client payment)</option>
+                    </select>
+                  </label>
+                  <p className="form-hint">{complete ? "Client payment is already 100%. Choose another FN to record a new tranche." : "Choose 80% for the first client payment, 20% remainder to complete 100%, or 100% if the full amount arrived at once."}</p>
+                </>
+              })()}
               <div className="form-grid"><Field label="Payment date" type="date" value={values.date} onChange={(value) => update("date", value)} required /><Field label="Payment reference" value={values.reference} onChange={(value) => update("reference", value)} placeholder="Optional" /></div>
               <Field label="Payment source" value={values.source} onChange={(value) => update("source", value)} placeholder="Bank transfer, cash, etc." />
-              <div className="form-note"><strong>Manual payment</strong><span> Use a job FN when it exists, or any work code for other jobs. The selected staff member is paid either way.</span></div>
+              <div className="form-note"><strong>Manual payment</strong><span> Staff are paid at their profile rate. 80%, 20% remainder, or 100% is client receipt tracking for admin only.</span></div>
             </>}
             {kind === "report" && <>
               <div className="form-grid"><label className="field-label" htmlFor="report-job-fn"><span className="field-label-copy"><span>Assigned installation</span><span className="field-required" aria-hidden="true">*</span></span><select id="report-job-fn" className="field-input" value={values.fn} required onChange={(event) => update("fn", event.target.value)}><option value="">Select an assigned job</option>{jobs.filter((job) => job.status !== "Completed").map((job) => <option key={job.id} value={job.fn}>{job.fn} · {job.customer}</option>)}</select></label><label className="field-label" htmlFor="report-date"><span className="field-label-copy"><span>Report date</span></span><input id="report-date" className="field-input" value={new Date(`${values.date}T00:00:00`).toLocaleDateString("en-GB")} readOnly /></label></div>

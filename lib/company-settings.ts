@@ -28,8 +28,27 @@ export function companyNameSlug(name: string) {
   return slug || "workspace"
 }
 
+export function companyDatedFilename(name: string, kind: string, date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  const hours = String(date.getHours()).padStart(2, "0")
+  const minutes = String(date.getMinutes()).padStart(2, "0")
+  const seconds = String(date.getSeconds()).padStart(2, "0")
+  return `${companyNameSlug(name)}-${kind}-${year}-${month}-${day}-${hours}${minutes}${seconds}.xlsx`
+}
+
 export function companyTemplateFilename(name: string, kind: "job-import" | "payout-import") {
-  return `${companyNameSlug(name)}-${kind}-template.xlsx`
+  return companyDatedFilename(name, `${kind}-template`)
+}
+
+export function companyExportTitle(name: string, kind: string) {
+  return `${name.trim() || defaultCompanySettings.name} ${kind}`
+}
+
+export function excelSheetName(title: string) {
+  const safe = title.replace(/[\\/?*[\]:]/g, " ").replace(/\s+/g, " ").trim()
+  return safe.slice(0, 31) || "Sheet1"
 }
 
 export function formatMoney(amount: number, currency = "NGN") {

@@ -4,8 +4,8 @@ import { AppProviders } from '@/components/pms/app-toast'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'ED Elektriks PMS | Project Operations',
-  description: 'Installation operations, workforce management and material accountability for ED Elektriks.',
+  title: 'ED Elektrik PMS | Project Operations',
+  description: 'Installation operations, workforce management and material accountability.',
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },

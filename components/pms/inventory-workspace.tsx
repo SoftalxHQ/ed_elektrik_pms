@@ -5,6 +5,7 @@ import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, Packa
 import { getLocationBalance, getMaterialBalances, staffLocation, WAREHOUSE_LOCATION } from "./inventory-ledger"
 import { JobSelect } from "./job-select"
 import { MaterialSelect } from "./material-select"
+import { PaginationBar } from "./pagination-bar"
 import { StaffSelect } from "./staff-select"
 import type { DamageReport, DamageStatus, JobRecord, MaterialRecord, StaffRecord, StockMovement } from "./types"
 
@@ -325,15 +326,13 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
                   </tbody>
                 </table>
               </div>
-              {cataloguePageCount > 1 && (
-                <div className="flex items-center justify-between gap-3 border-t border-[#F0F0EB] px-5 py-3 sm:px-6">
-                  <p className="text-[11px] text-[#737A75]">Page {safeCataloguePage} of {cataloguePageCount} · {materials.length} materials</p>
-                  <div className="flex gap-2">
-                    <button type="button" className="button-secondary !min-h-8" disabled={safeCataloguePage <= 1} onClick={() => setCataloguePage(safeCataloguePage - 1)}>Previous</button>
-                    <button type="button" className="button-secondary !min-h-8" disabled={safeCataloguePage >= cataloguePageCount} onClick={() => setCataloguePage(safeCataloguePage + 1)}>Next</button>
-                  </div>
-                </div>
-              )}
+              <PaginationBar
+                className="border-t border-[#F0F0EB] px-5 py-3 sm:px-6"
+                page={safeCataloguePage}
+                pageCount={cataloguePageCount}
+                onPageChange={setCataloguePage}
+                detail={`${materials.length} materials`}
+              />
             </>
           ) : <Empty title="No material catalogue yet" description="Add a material, then record a stock receipt to establish its opening balance." />
         ) : (

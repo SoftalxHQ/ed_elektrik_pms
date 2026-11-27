@@ -57,6 +57,7 @@ export interface JobRecord {
   staff: string
   status: JobStatus
   paymentStatus: PaymentStatus | "Not recorded"
+  clientPaymentShare?: "Not recorded" | "80%" | "100%"
   paymentAmountKobo?: number | null
   scheduledDate: string
   staffIds?: string[]

@@ -3,10 +3,13 @@
 import { useRef, useState } from "react"
 import { AlertTriangle, Check, Download, Upload, X } from "lucide-react"
 import * as XLSX from "xlsx"
+import { displayFn, findJobByFn } from "@/lib/job-fn"
 import { downloadThemedTemplate } from "@/lib/xlsx-template"
 import { companyTemplateFilename, formatMoney } from "@/lib/company-settings"
 import { useCompanySettings } from "./company-settings-context"
 import type { JobRecord, StaffRecord } from "./types"
+
+export type ClientShareTranche = "80" | "20"
 
 export type PaymentImportResult = {
   imported: number
@@ -14,6 +17,9 @@ export type PaymentImportResult = {
   alreadyPaid: number
   unknownFn: number
   missingStaffOrRate: number
+  clientEighty?: number
+  clientRemainder?: number
+  clientSkipped?: number
 }
 
 type PreviewRow = {
@@ -21,17 +27,21 @@ type PreviewRow = {
   fn: string
   summary: string
   outcome: "Ready" | "Already paid" | "Unknown FN" | "Missing staff or rate"
+  currentShare: "Not recorded" | "80%" | "100%" | ""
+  share: ClientShareTranche | ""
+  shareWarning: string
 }
 
 function normalizeHeader(value: string) {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "")
 }
 
-const FN_ALIASES = ["customerid", "customersitecode", "fnnumber", "fn", "filenumber", "jobreference"]
+const FN_ALIASES = ["fnnumber", "fn", "filenumber", "jobreference", "customersitecode", "customerid"]
+const SHARE_ALIASES = ["share", "percent", "percentage", "tranche", "clientshare", "80100", "balance"]
 
-function findFnHeader(headers: string[]) {
+function findHeader(headers: string[], aliases: string[]) {
   const map = new Map(headers.map((header) => [normalizeHeader(header), header]))
-  for (const alias of FN_ALIASES) {
+  for (const alias of aliases) {
     const match = map.get(alias)
     if (match) return match
   }
@@ -42,14 +52,51 @@ function cellText(value: unknown) {
   return String(value ?? "").trim()
 }
 
-function safeCsv(value: unknown) {
-  const text = String(value ?? "")
-  const safe = /^[=+@\-\t\r]/.test(text) ? `'${text}` : text
-  return `"${safe.replaceAll('"', '""')}"`
+function parseShare(value: string): ClientShareTranche | "" {
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, "")
+  if (["80", "80%", "first", "firstpayment"].includes(normalized)) return "80"
+  if (["20", "20%", "remainder", "balance", "remaining"].includes(normalized)) return "20"
+  return ""
+}
+
+function rowsFromSheet(sheet: XLSX.WorkSheet) {
+  const matrix = XLSX.utils.sheet_to_json<(string | number)[]>(sheet, { header: 1, defval: "", raw: false }) as unknown[][]
+  const headerIndex = matrix.findIndex((row) =>
+    (row ?? []).some((cell) => FN_ALIASES.includes(normalizeHeader(String(cell ?? "")))),
+  )
+  if (headerIndex < 0) return { headers: [] as string[], records: [] as Record<string, unknown>[], headerIndex: 0 }
+  const headers = (matrix[headerIndex] ?? []).map((cell, index) => String(cell ?? "").trim() || `Column${index + 1}`)
+  const records = matrix.slice(headerIndex + 1).map((line) => {
+    const record: Record<string, unknown> = {}
+    headers.forEach((header, index) => {
+      record[header] = (line ?? [])[index] ?? ""
+    })
+    return record
+  })
+  return { headers, records, headerIndex }
+}
+
+function pickFnHeader(headers: string[], records: Record<string, unknown>[], jobs: JobRecord[]) {
+  const candidates = [...new Set(FN_ALIASES.map((alias) => findHeader(headers, [alias])).filter(Boolean))]
+  if (!candidates.length) return ""
+  let best = candidates[0]
+  let bestScore = -1
+  for (const header of candidates) {
+    let matches = 0
+    for (const row of records.slice(0, 50)) {
+      if (findJobByFn(jobs, cellText(row[header]))) matches += 1
+    }
+    const score = matches + (/fn/.test(normalizeHeader(header)) ? 0.5 : 0)
+    if (score > bestScore) {
+      best = header
+      bestScore = score
+    }
+  }
+  return best
 }
 
 function classifyFn(fn: string, jobs: JobRecord[], staff: StaffRecord[]): PreviewRow["outcome"] {
-  const job = jobs.find((entry) => entry.fn.trim().toLowerCase() === fn.toLowerCase())
+  const job = findJobByFn(jobs, fn)
   if (!job) return "Unknown FN"
   if (job.paymentStatus === "Paid") return "Already paid"
   const assignedIds = job.staffIds?.length
@@ -59,6 +106,28 @@ function classifyFn(fn: string, jobs: JobRecord[], staff: StaffRecord[]): Previe
   const assigned = staff.filter((member) => assignedIds.includes(member.id))
   if (!assigned.some((member) => (member.payoutRateKobo ?? 0) > 0)) return "Missing staff or rate"
   return "Ready"
+}
+
+function currentShareLabel(share: JobRecord["clientPaymentShare"] | undefined) {
+  if (share === "80%") return "80%"
+  if (share === "100%") return "Complete (100%)"
+  return "Not recorded"
+}
+
+const SKIP_SHARE_WARNINGS = new Set(["Client payment complete", "Already 80% recorded", "No 80% recorded yet"])
+
+function shareWarning(job: JobRecord | undefined, share: ClientShareTranche | ""): string {
+  if (!share || !job) return ""
+  const current = job.clientPaymentShare ?? "Not recorded"
+  if (current === "100%") return "Client payment complete"
+  if (share === "80" && current === "80%") return "Already 80% recorded"
+  if (share === "20" && current === "80%") return "Will record remaining 20%"
+  if (share === "20" && current !== "80%") return "No 80% recorded yet"
+  return ""
+}
+
+function shareWouldApply(row: PreviewRow) {
+  return Boolean(row.share) && !SKIP_SHARE_WARNINGS.has(row.shareWarning)
 }
 
 export function PaymentImportDialog({
@@ -72,7 +141,7 @@ export function PaymentImportDialog({
   staff: StaffRecord[]
   companyName: string
   onClose: () => void
-  onImport: (input: { filename: string; fns: string[] }) => Promise<PaymentImportResult>
+  onImport: (input: { filename: string; fns: string[]; clientShareByFn: Record<string, ClientShareTranche> }) => Promise<PaymentImportResult>
 }) {
   const company = useCompanySettings()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -81,7 +150,31 @@ export function PaymentImportDialog({
   const [error, setError] = useState("")
   const [isReading, setIsReading] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
+  const knownRows = rows.filter((row) => row.outcome !== "Unknown FN")
   const readyRows = rows.filter((row) => row.outcome === "Ready")
+  const needsShare = knownRows.filter((row) => row.currentShare !== "100%")
+  const missingShare = needsShare.some((row) => !row.share)
+  const importableRows = knownRows.filter((row) => (row.outcome === "Ready" && Boolean(row.share)) || shareWouldApply(row))
+
+  function setRowShare(fn: string, share: ClientShareTranche | "") {
+    setRows((current) =>
+      current.map((row) => {
+        if (row.fn !== fn) return row
+        const job = findJobByFn(jobs, row.fn)
+        return { ...row, share, shareWarning: shareWarning(job, share) }
+      }),
+    )
+  }
+
+  function setAllShares(share: ClientShareTranche) {
+    setRows((current) =>
+      current.map((row) => {
+        if (row.outcome === "Unknown FN") return row
+        const job = findJobByFn(jobs, row.fn)
+        return { ...row, share, shareWarning: shareWarning(job, share) }
+      }),
+    )
+  }
 
   async function readFile(file?: File) {
     if (!file) return
@@ -101,25 +194,31 @@ export function PaymentImportDialog({
       const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true })
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
       if (!firstSheet) throw new Error("The workbook does not contain a worksheet.")
-      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "", raw: false })
-      if (!rawRows.length) throw new Error("The first worksheet is empty.")
-      const fnHeader = findFnHeader(Object.keys(rawRows[0]))
+      const parsed = rowsFromSheet(firstSheet)
+      if (!parsed.headers.length) throw new Error("No FN column found. Use CustomerID, Customer Site Code, FN Number, FN, File Number or Job Reference.")
+      const fnHeader = pickFnHeader(parsed.headers, parsed.records, jobs)
       if (!fnHeader) throw new Error("No FN column found. Use CustomerID, Customer Site Code, FN Number, FN, File Number or Job Reference.")
+      const shareHeader = findHeader(parsed.headers, SHARE_ALIASES)
       const seen = new Set<string>()
       const nextRows: PreviewRow[] = []
-      rawRows.forEach((row, index) => {
-        const fn = cellText(row[fnHeader]).toUpperCase()
+      parsed.records.forEach((row, index) => {
+        const rawFn = cellText(row[fnHeader])
+        const job = findJobByFn(jobs, rawFn)
+        const fn = job?.fn || displayFn(rawFn)
         if (!fn || seen.has(fn.toLowerCase())) return
         seen.add(fn.toLowerCase())
         const outcome = classifyFn(fn, jobs, staff)
-        const job = jobs.find((entry) => entry.fn.trim().toLowerCase() === fn.toLowerCase())
+        const share = shareHeader ? parseShare(cellText(row[shareHeader])) : ""
         nextRows.push({
-          rowNumber: index + 2,
+          rowNumber: parsed.headerIndex + index + 2,
           fn,
           summary: outcome === "Ready"
             ? `${job?.customer || "Matched"} · ${formatMoney(((staff.find((member) => job?.staffIds?.includes(member.id) && (member.payoutRateKobo ?? 0) > 0)?.payoutRateKobo) ?? 0) / 100, company.currency)}`
             : outcome,
           outcome,
+          currentShare: job ? (job.clientPaymentShare ?? "Not recorded") : "",
+          share,
+          shareWarning: shareWarning(job, share),
         })
       })
       if (!nextRows.length) throw new Error("No FN values were found in that column.")
@@ -133,12 +232,15 @@ export function PaymentImportDialog({
   }
 
   async function applyImport() {
-    const fns = readyRows.map((row) => row.fn)
-    if (!fns.length) return
+    const fns = importableRows.map((row) => row.fn)
+    if (!fns.length || missingShare) return
+    const clientShareByFn = Object.fromEntries(
+      importableRows.filter((row) => shareWouldApply(row)).map((row) => [row.fn, row.share as ClientShareTranche]),
+    )
     setIsImporting(true)
     setError("")
     try {
-      await onImport({ filename: filename || "payout-import.csv", fns })
+      await onImport({ filename: filename || "payout-import.csv", fns, clientShareByFn })
       onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Payments could not be imported.")
@@ -154,7 +256,7 @@ export function PaymentImportDialog({
           <div>
             <p className="section-kicker">PAYMENTS</p>
             <h2 id="payment-import-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Import pending payouts</h2>
-            <p className="mt-1 text-[11px] text-[#838A85]">Columns are matched by name. Only unpaid jobs that exist in this workspace are queued.</p>
+            <p className="mt-1 text-[11px] text-[#838A85]">Choose 80% or 20% remainder per FN. Staff payouts still use the rate on each profile.</p>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
@@ -166,7 +268,7 @@ export function PaymentImportDialog({
               <p className="mt-1 text-[10px] text-[#858C87]">Looks for CustomerID, Customer Site Code or FN Number anywhere in the header row{filename ? ` · ${filename}` : ""}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="button-secondary" onClick={() => void downloadThemedTemplate(companyTemplateFilename(companyName, "payout-import"), "Payouts", ["CustomerID", "FN Number"], ["FN123456", "FN123456"])}><Download size={14} /> Download template</button>
+              <button type="button" className="button-secondary" onClick={() => void downloadThemedTemplate(companyTemplateFilename(companyName, "payout-import"), "Payouts", ["CustomerID", "FN Number", "Share"], ["FN123456", "FN123456", "80"])}><Download size={14} /> Download template</button>
               <input ref={inputRef} className="sr-only" type="file" accept=".xlsx,.xls,.csv" aria-label="Choose payment spreadsheet" onChange={(event) => { void readFile(event.currentTarget.files?.[0]) }} />
               <button type="button" className="button-primary" onClick={() => inputRef.current?.click()} disabled={isReading}>
                 <Upload size={14} />{isReading ? "Reading file…" : "Choose file"}
@@ -175,6 +277,10 @@ export function PaymentImportDialog({
           </div>
           {rows.length > 0 && (
             <>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="button-secondary" onClick={() => setAllShares("80")}>Set all to 80%</button>
+                <button type="button" className="button-secondary" onClick={() => setAllShares("20")}>Set all to 20% remainder</button>
+              </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-md border border-[#EDEDE7] p-3"><p className="text-[10px] text-[#737A75]">Ready to queue</p><p className="mt-1 text-lg font-semibold text-[#3F7550]">{readyRows.length}</p></div>
                 <div className="rounded-md border border-[#E2B13A] bg-[#FFF4D4] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A5A00]">Already paid</p><p className="mt-1 text-lg font-semibold text-[#3D2A00]">{rows.filter((row) => row.outcome === "Already paid").length}</p></div>
@@ -182,18 +288,20 @@ export function PaymentImportDialog({
                 <div className="rounded-md border border-[#EDEDE7] p-3"><p className="text-[10px] text-[#737A75]">Missing staff/rate</p><p className="mt-1 text-lg font-semibold text-[#A44323]">{rows.filter((row) => row.outcome === "Missing staff or rate").length}</p></div>
               </div>
               <div className="overflow-x-auto rounded-md border border-[#EDEDE7]">
-                <table className="data-table min-w-[640px]">
+                <table className="data-table min-w-[860px]">
                   <thead>
                     <tr>
                       <th>Row</th>
                       <th>FN</th>
                       <th>Review</th>
+                      <th>Current</th>
+                      <th>Client tranche</th>
                       <th>Details</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.fn} className={row.outcome === "Already paid" ? "bg-[#FFF6DC]" : undefined}>
+                      <tr key={row.fn} className={row.outcome === "Already paid" || (row.shareWarning && row.shareWarning !== "Will record remaining 20%") ? "bg-[#FFF6DC]" : undefined}>
                         <td>{row.rowNumber}</td>
                         <td className="font-semibold text-[#252C28]">{row.fn}</td>
                         <td>
@@ -202,6 +310,24 @@ export function PaymentImportDialog({
                             : row.outcome === "Already paid"
                               ? <span className="import-outcome import-outcome-paid"><AlertTriangle size={12} /> Already paid</span>
                               : <span className="import-outcome import-outcome-invalid"><AlertTriangle size={12} /> {row.outcome}</span>}
+                        </td>
+                        <td>
+                          {row.outcome === "Unknown FN"
+                            ? <span className="text-[11px] text-[#8A908C]">—</span>
+                            : <span className="status-badge">{currentShareLabel(row.currentShare || undefined)}</span>}
+                        </td>
+                        <td>
+                          {row.outcome === "Unknown FN" ? <span className="text-[11px] text-[#8A908C]">—</span> : (
+                            <label className="sr-only" htmlFor={`share-${row.fn}`}>Client tranche for {row.fn}</label>
+                          )}
+                          {row.outcome !== "Unknown FN" && (
+                            <select id={`share-${row.fn}`} className="status-select" value={row.share} onChange={(event) => setRowShare(row.fn, event.target.value as ClientShareTranche | "")}>
+                              <option value="">Select</option>
+                              <option value="80">80% first</option>
+                              <option value="20">20% remainder</option>
+                            </select>
+                          )}
+                          {row.shareWarning ? <p className={`mt-1 text-[10px] font-medium ${row.shareWarning === "Will record remaining 20%" ? "text-[#3F7550]" : "text-[#8A5A00]"}`}>{row.shareWarning}</p> : null}
                         </td>
                         <td className={row.outcome === "Already paid" ? "font-medium text-[#8A5A00]" : undefined}>{row.summary}</td>
                       </tr>
@@ -212,11 +338,14 @@ export function PaymentImportDialog({
             </>
           )}
         </div>
-        <div className="flex flex-col gap-2 border-t border-[#EAEAE3] px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6">
-          <button type="button" className="button-secondary" onClick={onClose}>Cancel</button>
-          <button type="button" className="button-primary" disabled={!readyRows.length || isImporting} onClick={() => { void applyImport() }}>
-            {isImporting ? "Importing…" : `Queue ${readyRows.length} unpaid FN${readyRows.length === 1 ? "" : "s"}`}
-          </button>
+        <div className="flex flex-col gap-2 border-t border-[#EAEAE3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="text-[10px] text-[#838A85]">{importableRows.length === 0 && rows.length > 0 ? (knownRows.length ? "Nothing to import. These jobs are already paid and client payment is complete." : "Nothing to import. None of these FNs match a job.") : missingShare ? "Set 80% or 20% remainder on every FN that still needs a client tranche." : "Already-paid installer jobs can still record the 20% remainder."}</p>
+          <div className="flex gap-2">
+            <button type="button" className="button-secondary" onClick={onClose}>Cancel</button>
+            <button type="button" className="button-primary" disabled={!importableRows.length || missingShare || isImporting} onClick={() => { void applyImport() }}>
+              {isImporting ? "Importing…" : `Import ${importableRows.length} FN${importableRows.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
         </div>
       </section>
     </div>

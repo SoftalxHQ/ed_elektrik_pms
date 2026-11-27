@@ -1,6 +1,8 @@
 {
-  "name": "my-project",
-  "version": "0.1.0",
+  "name": "eds-elektrik-pms",
+  "version": "0.0.1",
+  "description": "",
+  "author": "",
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {

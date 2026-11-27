@@ -69,6 +69,20 @@ function pageHref(page: PageKey) {
   return page === "overview" ? "/" : `/${page}`
 }
 
+export function payoutImportToast(result: PaymentImportResult) {
+  const parts: string[] = []
+  if (result.imported > 0) {
+    parts.push(`${result.imported} pending payout ${result.imported === 1 ? "line" : "lines"} queued`)
+  }
+  if ((result.clientEighty ?? 0) > 0) {
+    parts.push(`${result.clientEighty} ${result.clientEighty === 1 ? "job" : "jobs"} marked 80% received`)
+  }
+  if ((result.clientRemainder ?? 0) > 0) {
+    parts.push(`${result.clientRemainder} ${result.clientRemainder === 1 ? "job" : "jobs"} completed to 100%`)
+  }
+  return parts.length ? parts.join(" · ") : "No new payouts or client shares to record"
+}
+
 function pageFromLocation(pathname: string, search = ""): PageKey {
   const fromQuery = new URLSearchParams(search).get("view")
   if (isPageKey(fromQuery)) return fromQuery
@@ -163,6 +177,10 @@ export function PmsApp() {
   const refresh = useCallback(() => {
     void reload().catch(() => undefined)
   }, [reload])
+
+  useEffect(() => {
+    document.title = `${companySettings.name} PMS | Project Operations`
+  }, [companySettings.name])
 
   useEffect(() => {
     if (!getToken()) {
@@ -321,6 +339,7 @@ export function PmsApp() {
             paymentDate: record.value.paymentDate,
             paymentSource: requiredText(record.value.paymentSource ?? "", "Not specified"),
             reference: record.value.reference || undefined,
+            clientShare: record.value.clientShare,
           }),
         })
         break
@@ -362,13 +381,13 @@ export function PmsApp() {
     return result
   }
 
-  async function importPayments(input: { filename: string; fns: string[] }): Promise<PaymentImportResult> {
+  async function importPayments(input: { filename: string; fns: string[]; clientShareByFn: Record<string, "80" | "20"> }): Promise<PaymentImportResult> {
     const result = await api<PaymentImportResult>("/payouts/import", {
       method: "POST",
       body: JSON.stringify(input),
     })
     await reload()
-    success(`${result.imported} pending payout ${result.imported === 1 ? "line" : "lines"} queued`)
+    success(payoutImportToast(result))
     return result
   }
 
