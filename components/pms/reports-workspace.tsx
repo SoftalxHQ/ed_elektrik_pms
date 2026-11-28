@@ -35,6 +35,9 @@ type AnalyticsPayload = {
     reports: number
     staff: number
     queries: number
+    clientNotRecorded: number
+    clientEighty: number
+    clientComplete: number
   }
   series: {
     jobsCreated: SeriesPoint[]
@@ -45,11 +48,13 @@ type AnalyticsPayload = {
   }
   jobsByStatus: NamedCount[]
   jobsByType: NamedCount[]
+  clientPayment: NamedCount[]
+  installerPayments: NamedCount[]
 }
 
 const RANGES: { id: Range; label: string }[] = [
   { id: "7d", label: "7 days" },
-  { id: "month", label: "Last month" },
+  { id: "month", label: "This month" },
   { id: "3m", label: "3 months" },
   { id: "6m", label: "6 months" },
   { id: "1y", label: "1 year" },
@@ -61,6 +66,7 @@ const GREEN = "#3F7550"
 const INK = "#303733"
 const MUTED = "#8A908C"
 const STATUS_COLORS = ["#F36B38", "#3F7550", "#C5A46A", "#5B6C8A", "#8A5A00", "#A44323"]
+const CLIENT_PAYMENT_COLORS = ["#8A908C", "#C5A46A", "#3F7550"]
 
 function hasSeries(points: { value?: number; issued?: number }[]) {
   return points.some((point) => (point.value ?? 0) > 0 || (point.issued ?? 0) > 0)
@@ -135,6 +141,12 @@ export function ReportsWorkspace() {
         <Summary label="Staff" value={loading ? "…" : String(data?.summary.staff ?? 0)} />
       </div>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Summary label="Not recorded" value={loading ? "…" : String(data?.summary.clientNotRecorded ?? 0)} />
+        <Summary label="80% received · 20% pending" value={loading ? "…" : String(data?.summary.clientEighty ?? 0)} />
+        <Summary label="Complete (100%)" value={loading ? "…" : String(data?.summary.clientComplete ?? 0)} />
+      </div>
+
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartCard title="Jobs created and completed" empty={!loading && !hasSeries(data?.series.jobsCreated ?? [])}>
           <ResponsiveContainer width="100%" height={260}>
@@ -188,6 +200,34 @@ export function ReportsWorkspace() {
           </ResponsiveContainer>
         </ChartCard>
 
+        <ChartCard title="Client payment" empty={!loading && !(data?.clientPayment ?? []).some((entry) => entry.value > 0)}>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={data?.clientPayment ?? []} layout="vertical" margin={{ left: 24 }}>
+              <CartesianGrid stroke="#EDEDE7" horizontal={false} />
+              <XAxis type="number" allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} />
+              <YAxis type="category" dataKey="name" width={150} tick={{ fill: INK, fontSize: 10 }} />
+              <Tooltip />
+              <Bar dataKey="value" name="Jobs" radius={[0, 3, 3, 0]}>
+                {(data?.clientPayment ?? []).map((entry, index) => (
+                  <Cell key={entry.name} fill={CLIENT_PAYMENT_COLORS[index % CLIENT_PAYMENT_COLORS.length]} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+
+        <ChartCard title="Paid to installers" detail="Highest paid in this range" empty={!loading && !(data?.installerPayments ?? []).length}>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={data?.installerPayments ?? []} layout="vertical" margin={{ left: 8 }}>
+              <CartesianGrid stroke="#EDEDE7" horizontal={false} />
+              <XAxis type="number" tick={{ fill: MUTED, fontSize: 10 }} />
+              <YAxis type="category" dataKey="name" width={120} tick={{ fill: INK, fontSize: 10 }} />
+              <Tooltip formatter={(value) => formatMoney(Number(value) / 100, company.currency)} />
+              <Bar dataKey="value" name="Paid" fill={GREEN} radius={[0, 3, 3, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+
         <ChartCard title="Jobs by status" empty={!loading && !(data?.jobsByStatus.length)}>
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
@@ -227,11 +267,12 @@ function Summary({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ChartCard({ title, empty, children }: { title: string; empty: boolean; children: ReactNode }) {
+function ChartCard({ title, detail, empty, children }: { title: string; detail?: string; empty: boolean; children: ReactNode }) {
   return (
     <section className="surface-card overflow-hidden">
       <div className="border-b border-[#EDEDE7] px-5 py-4">
         <h3 className="text-sm font-semibold text-[#202623]">{title}</h3>
+        {detail ? <p className="mt-1 text-[11px] text-[#838A85]">{detail}</p> : null}
       </div>
       <div className="p-4">
         {empty ? <p className="px-2 py-16 text-center text-[11px] text-[#858C87]">No records in this range.</p> : children}
