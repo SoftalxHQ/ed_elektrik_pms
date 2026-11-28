@@ -1,7 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Activity } from "lucide-react"
+import { Activity, Download } from "lucide-react"
+import { companyDatedFilename, companyExportTitle, excelSheetName } from "@/lib/company-settings"
+import { downloadXlsx } from "@/lib/xlsx-template"
+import { PaginationBar } from "./pagination-bar"
 
 export type ActivityEvent = {
   id: string
@@ -15,6 +18,8 @@ export type ActivityEvent = {
   createdAt: string
 }
 
+const PAGE_SIZE = 15
+
 const filters = [
   { id: "all", label: "All" },
   { id: "staff", label: "Staff" },
@@ -23,6 +28,8 @@ const filters = [
   { id: "material", label: "Materials" },
   { id: "damage", label: "Damage" },
   { id: "payment", label: "Payments" },
+  { id: "query", label: "Queries" },
+  { id: "settings", label: "Settings" },
 ] as const
 
 const typeLabels: Record<string, string> = {
@@ -31,7 +38,11 @@ const typeLabels: Record<string, string> = {
   "staff.status_changed": "Account status",
   "staff.role_changed": "Role change",
   "job.created": "Job created",
+  "job.updated": "Job updated",
   "job.status_changed": "Job status",
+  "job.payment_status_changed": "Payment status",
+  "job.client_payment_changed": "Client payment",
+  "jobs.imported": "Jobs imported",
   "report.submitted": "Job report",
   "inventory.received": "Stock received",
   "inventory.issued": "Materials issued",
@@ -39,10 +50,19 @@ const typeLabels: Record<string, string> = {
   "inventory.returned": "Materials returned",
   "inventory.transferred": "Materials transferred",
   "material.created": "Catalogue",
+  "material.updated": "Catalogue updated",
+  "material.status_changed": "Catalogue status",
   "damage.submitted": "Damage reported",
   "damage.approved": "Damage approved",
   "damage.declined": "Damage declined",
   "payment.recorded": "Payment",
+  "payouts.imported": "Payout import",
+  "payouts.paid": "Payout paid",
+  "queries.issued": "Query issued",
+  "queries.approved": "Query approved",
+  "queries.cancelled": "Query cancelled",
+  "queries.responded": "Query responded",
+  "settings.updated": "Settings",
 }
 
 function groupKey(iso: string) {
@@ -59,29 +79,60 @@ function groupKey(iso: string) {
 function matchesFilter(type: string, filter: string) {
   if (filter === "all") return true
   if (filter === "material") return type.startsWith("inventory.") || type.startsWith("material.")
+  if (filter === "payment") {
+    return (
+      type.startsWith("payment.") ||
+      type.startsWith("payouts.") ||
+      type === "job.payment_status_changed" ||
+      type === "job.client_payment_changed"
+    )
+  }
+  if (filter === "query") return type.startsWith("queries.")
   return type.startsWith(`${filter}.`)
 }
 
-export function ActivityLog({ events }: { events: ActivityEvent[] }) {
+async function exportActivityXlsx(events: ActivityEvent[], companyName: string) {
+  const columns = ["Type", "Title", "Detail", "Actor", "CreatedAt"]
+  const rows = events.map((entry) => [
+    typeLabels[entry.type] ?? entry.type,
+    entry.title,
+    entry.detail,
+    entry.actorName,
+    entry.createdAt,
+  ])
+  const title = companyExportTitle(companyName, "Activity")
+  await downloadXlsx(companyDatedFilename(companyName, "activity"), excelSheetName(title), columns, rows, { title })
+}
+
+export function ActivityLog({ events, companyName }: { events: ActivityEvent[]; companyName: string }) {
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all")
+  const [pageIndex, setPageIndex] = useState(1)
   const visible = useMemo(() => events.filter((entry) => matchesFilter(entry.type, filter)), [events, filter])
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const safePage = Math.min(pageIndex, pageCount)
+  const paged = visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
   const groups = useMemo(() => {
     const next: { label: string; items: ActivityEvent[] }[] = []
-    for (const entry of visible) {
+    for (const entry of paged) {
       const label = groupKey(entry.createdAt)
       const last = next[next.length - 1]
       if (last?.label === label) last.items.push(entry)
       else next.push({ label, items: [entry] })
     }
     return next
-  }, [visible])
+  }, [paged])
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <p className="section-kicker">ACTIVITY LOG</p>
-        <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Activity log</h2>
-        <p className="mt-1.5 text-sm text-[#737A75]">A full record of who did what, to whom, and when.</p>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="section-kicker">ACTIVITY LOG</p>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Activity log</h2>
+          <p className="mt-1.5 text-sm text-[#737A75]">A full record of who did what, to whom, and when.</p>
+        </div>
+        <button type="button" className="button-secondary self-start sm:self-auto" disabled={!visible.length} onClick={() => { void exportActivityXlsx(visible, companyName) }}>
+          <Download size={14} /> Export XLSX
+        </button>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {filters.map((option) => (
@@ -90,7 +141,7 @@ export function ActivityLog({ events }: { events: ActivityEvent[] }) {
             type="button"
             className={filter === option.id ? "range-active" : "range-inactive"}
             aria-pressed={filter === option.id}
-            onClick={() => setFilter(option.id)}
+            onClick={() => { setFilter(option.id); setPageIndex(1) }}
           >
             {option.label}
           </button>
@@ -101,7 +152,7 @@ export function ActivityLog({ events }: { events: ActivityEvent[] }) {
           <h3 className="text-sm font-semibold text-[#202623]">Workspace trail</h3>
           <p className="mt-1 text-[11px] text-[#838A85]">{visible.length} {visible.length === 1 ? "entry" : "entries"}</p>
         </div>
-        {groups.length ? (
+        {paged.length ? (
           <div className="flex flex-col">
             {groups.map((group) => (
               <div key={group.label}>
@@ -136,6 +187,7 @@ export function ActivityLog({ events }: { events: ActivityEvent[] }) {
           </div>
         )}
       </section>
+      {visible.length > 0 ? <PaginationBar page={safePage} pageCount={pageCount} onPageChange={setPageIndex} /> : null}
     </div>
   )
 }

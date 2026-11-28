@@ -274,6 +274,17 @@ export function PmsApp() {
     setNotices(mapNotifications(rows))
   }
 
+  async function deleteNotice(id: string) {
+    await api(`/notifications/${id}`, { method: "DELETE" })
+    setNotices((rows) => rows.filter((notice) => notice.id !== id))
+  }
+
+  async function deleteAllNotices() {
+    if (!notices.length) return
+    const rows = await api<ApiNotification[]>("/notifications", { method: "DELETE" })
+    setNotices(mapNotifications(rows))
+  }
+
   async function saveRecord(record: RecordSave) {
     switch (record.kind) {
       case "job": {
@@ -768,7 +779,7 @@ export function PmsApp() {
               onCancel={cancelQuery}
             />
           ) : activePage === "activity" ? (
-            <ActivityLog events={activityEvents} />
+            <ActivityLog events={activityEvents} companyName={companySettings.name} />
           ) : ["materials", "issuance", "returns", "damage", "ledger"].includes(activePage) ? (
             <InventoryWorkspace
               page={activePage as "materials" | "issuance" | "returns" | "damage" | "ledger"}
@@ -839,6 +850,8 @@ export function PmsApp() {
               notices={notices}
               onMarkNoticeRead={markNoticeRead}
               onMarkAllNoticesRead={markAllNoticesRead}
+              onDeleteNotice={deleteNotice}
+              onDeleteAllNotices={deleteAllNotices}
             />
           )}
           {!isInstallerView && activePage === "staff" && <section className="surface-card p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#202623]">Recent role changes</h3><p className="mt-1 text-[11px] text-[#838A85]">Role updates recorded during this session</p></div><span className="status-badge">{roleAudit.length} changes</span></div>{roleAudit.length ? <div className="mt-3 flex flex-col divide-y divide-[#F0F0EB]">{roleAudit.slice(0, 6).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11px]"><span className="font-medium text-[#303733]">{entry.staffName}</span><span className="text-[#737A75]">{entry.from} → {entry.to}</span><time className="text-[#8A908C]">{new Date(entry.changedAt).toLocaleString("en-GB")}</time></div>)}</div> : <p className="mt-3 text-[11px] text-[#858C87]">Role changes made in this workspace will be listed here.</p>}</section>}

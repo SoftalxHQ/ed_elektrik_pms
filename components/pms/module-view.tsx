@@ -1,7 +1,8 @@
 "use client"
 
-import { useMemo, useState, type ReactNode } from "react"
-import { Bell, CircleDollarSign, ClipboardList, Download, Package, Plus, ShieldAlert, Upload, UsersRound, Wrench } from "lucide-react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
+import { Bell, CircleDollarSign, ClipboardList, Download, Package, Plus, ShieldAlert, Trash2, Upload, UsersRound, Wrench, X } from "lucide-react"
 import type { PageKey } from "./sidebar"
 import { staffRoles, type DamageReport, type MaterialRecord, type StaffQuery, type StaffRecord, type JobRecord, type StockMovement } from "./types"
 import type { SessionRecord, RecordKind } from "./create-record-dialog"
@@ -40,6 +41,8 @@ interface ModuleViewProps {
   notices?: WorkspaceNotice[]
   onMarkNoticeRead?: (id: string) => void
   onMarkAllNoticesRead?: () => void
+  onDeleteNotice?: (id: string) => void
+  onDeleteAllNotices?: () => void
   queries?: StaffQuery[]
   canIssueQuery?: boolean
   onIssueQuery?: (staffId: string) => void
@@ -180,7 +183,7 @@ function Heading({ title, kicker, description, action, extra, onCreate }: { titl
   return <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="section-kicker">{kicker}</p><h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{title}</h2><p className="mt-1.5 text-sm text-[#737A75]">{description}</p></div>{(action || extra) && <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">{extra}{action && <button type="button" onClick={() => onCreate(action.kind)} className="button-primary"><Plus size={16} />{action.label}</button>}</div>}</div>
 }
 
-export function ModuleView({ page, jobs, staff, catalog, movements, damageReports, payments, reports, onCreate, canCreate = true, onImportPayments, pendingPayoutCount = 0, onOpenPayouts, onUpdateStaff, onEditStaff, canManageStaff = false, viewer, showCompanySettings = false, onCompanySettingsSaved, notices = [], onMarkNoticeRead, onMarkAllNoticesRead, queries = [], canIssueQuery = false, onIssueQuery }: ModuleViewProps) {
+export function ModuleView({ page, jobs, staff, catalog, movements, damageReports, payments, reports, onCreate, canCreate = true, onImportPayments, pendingPayoutCount = 0, onOpenPayouts, onUpdateStaff, onEditStaff, canManageStaff = false, viewer, showCompanySettings = false, onCompanySettingsSaved, notices = [], onMarkNoticeRead, onMarkAllNoticesRead, onDeleteNotice, onDeleteAllNotices, queries = [], canIssueQuery = false, onIssueQuery }: ModuleViewProps) {
   const company = useCompanySettings()
   const [importPaymentsOpen, setImportPaymentsOpen] = useState(false)
   const [staffSearch, setStaffSearch] = useState("")
@@ -205,11 +208,123 @@ export function ModuleView({ page, jobs, staff, catalog, movements, damageReport
 
 
   if (page === "notifications") {
-    const unread = notices.filter((entry) => !entry.readAt).length
-    return <div className="flex flex-col gap-5">{heading}<section className="surface-card"><div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><div><h3 className="text-sm font-semibold text-[#202623]">Your inbox</h3><p className="mt-1 text-[11px] text-[#838A85]">{unread} unread · {notices.length} total</p></div>{notices.length > 0 && unread > 0 && <button type="button" className="button-secondary !min-h-8" onClick={onMarkAllNoticesRead}>Mark all read</button>}</div>{notices.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-5 sm:px-6">{notices.map((entry) => { const read = Boolean(entry.readAt); return <button type="button" key={entry.id} onClick={() => onMarkNoticeRead?.(entry.id)} className={`flex w-full items-start gap-3 py-4 text-left ${read ? "opacity-70" : ""}`}><span className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${read ? "bg-[#F7F6F1] text-[#69716B]" : "bg-[#F7F1EB] text-[#C65A32]"}`}><Bell size={14} /></span><div className="flex-1"><p className="text-xs font-medium text-[#313834]">{entry.title}</p><p className="mt-1 text-[11px] text-[#838A85]">{entry.detail}</p></div><time className="text-[10px] text-[#9A9F9B]">{new Date(entry.date).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</time></button> })}</div> : <EmptyPanel icon={Bell} title="You are all caught up" description="Nothing in your inbox yet. Company-wide history is on the activity log." />}</section></div>
+    return (
+      <NotificationsInbox
+        heading={heading}
+        notices={notices}
+        onMarkNoticeRead={onMarkNoticeRead}
+        onMarkAllNoticesRead={onMarkAllNoticesRead}
+        onDeleteNotice={onDeleteNotice}
+        onDeleteAllNotices={onDeleteAllNotices}
+      />
+    )
   }
 
   return <div className="flex flex-col gap-5">{heading}{viewer && <StaffProfilePanel member={viewer} jobs={jobs} catalog={catalog} movements={movements} damageReports={damageReports} payments={payments} reports={reports} queries={queries} allowPasswordChange />}{showCompanySettings && onCompanySettingsSaved && <CompanySettingsCard settings={company} onSaved={onCompanySettingsSaved} />}</div>
+}
+
+function NotificationsInbox({
+  heading,
+  notices,
+  onMarkNoticeRead,
+  onMarkAllNoticesRead,
+  onDeleteNotice,
+  onDeleteAllNotices,
+}: {
+  heading: ReactNode
+  notices: WorkspaceNotice[]
+  onMarkNoticeRead?: (id: string) => void
+  onMarkAllNoticesRead?: () => void
+  onDeleteNotice?: (id: string) => void
+  onDeleteAllNotices?: () => void
+}) {
+  const unread = notices.filter((entry) => !entry.readAt).length
+  const [pending, setPending] = useState<{ kind: "one"; notice: WorkspaceNotice } | { kind: "all" } | null>(null)
+
+  useEffect(() => {
+    if (!pending) return
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setPending(null)
+    }
+    document.addEventListener("keydown", closeOnEscape)
+    return () => document.removeEventListener("keydown", closeOnEscape)
+  }, [pending])
+
+  function confirmDelete() {
+    if (pending?.kind === "one") onDeleteNotice?.(pending.notice.id)
+    if (pending?.kind === "all") onDeleteAllNotices?.()
+    setPending(null)
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {heading}
+      <section className="surface-card">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
+          <div>
+            <h3 className="text-sm font-semibold text-[#202623]">Your inbox</h3>
+            <p className="mt-1 text-[11px] text-[#838A85]">{unread} unread · {notices.length} total</p>
+          </div>
+          {notices.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {unread > 0 ? <button type="button" className="button-secondary !min-h-8" onClick={onMarkAllNoticesRead}>Mark all read</button> : null}
+              <button type="button" className="button-secondary !min-h-8" onClick={() => setPending({ kind: "all" })}>Clear inbox</button>
+            </div>
+          ) : null}
+        </div>
+        {notices.length ? (
+          <div className="flex flex-col divide-y divide-[#F0F0EB] px-5 sm:px-6">
+            {notices.map((entry) => {
+              const read = Boolean(entry.readAt)
+              return (
+                <div key={entry.id} className={`flex items-start gap-2 py-4 ${read ? "opacity-70" : ""}`}>
+                  <button type="button" onClick={() => onMarkNoticeRead?.(entry.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                    <span className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${read ? "bg-[#F7F6F1] text-[#69716B]" : "bg-[#F7F1EB] text-[#C65A32]"}`}><Bell size={14} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-[#313834]">{entry.title}</p>
+                      <p className="mt-1 text-[11px] text-[#838A85]">{entry.detail}</p>
+                    </div>
+                    <time className="shrink-0 text-[10px] text-[#9A9F9B]">{new Date(entry.date).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</time>
+                  </button>
+                  <button type="button" className="icon-button mt-0.5" aria-label={`Delete notification: ${entry.title}`} onClick={() => setPending({ kind: "one", notice: entry })}>
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <EmptyPanel icon={Bell} title="You are all caught up" description="Nothing in your inbox yet. Company-wide history is on the activity log." />
+        )}
+      </section>
+      {pending && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101513]/55 p-5 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setPending(null) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-notice-title" className="dialog-panel w-full max-w-[400px] !rounded-lg">
+            <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4">
+              <div>
+                <p className="section-kicker">NOTIFICATIONS</p>
+                <h2 id="delete-notice-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">
+                  {pending.kind === "all" ? "Clear inbox?" : "Delete notification?"}
+                </h2>
+                <p className="mt-1 text-[11px] text-[#838A85]">
+                  {pending.kind === "all"
+                    ? `This removes all ${notices.length} ${notices.length === 1 ? "notification" : "notifications"} from your inbox. It cannot be undone.`
+                    : "This removes the notification from your inbox. It cannot be undone."}
+                </p>
+                {pending.kind === "one" ? <p className="mt-2 text-xs font-medium text-[#303733]">{pending.notice.title}</p> : null}
+              </div>
+              <button type="button" onClick={() => setPending(null)} className="icon-button" aria-label="Cancel delete"><X size={17} /></button>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-4">
+              <button type="button" className="button-secondary" onClick={() => setPending(null)}>Cancel</button>
+              <button type="button" className="button-primary" onClick={confirmDelete}>{pending.kind === "all" ? "Clear inbox" : "Delete"}</button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
 }
 
 function SmallMetric({ label, value }: { label: string; value: number | string }) {
