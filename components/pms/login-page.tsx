@@ -7,6 +7,7 @@ import { ArrowRight, Eye, EyeOff, FileText, LockKeyhole, Mail, Package, ShieldCh
 import { useToast } from "./app-toast"
 import { api, errorMessage } from "@/lib/api"
 import { getToken, setToken, type AuthUser } from "@/lib/auth"
+import { TurnstileField } from "./turnstile-field"
 
 const capabilities = [
   { icon: FileText, title: "Installation tracking", detail: "Keep job updates and site reports together." },
@@ -31,6 +32,8 @@ export function LoginPage() {
   const [forgotOpen, setForgotOpen] = useState(false)
   const [forgotSent, setForgotSent] = useState(false)
   const [forgotNotice, setForgotNotice] = useState("")
+  const [turnstileToken, setTurnstileToken] = useState("")
+  const [turnstileReset, setTurnstileReset] = useState(0)
 
   useEffect(() => {
     if (!getToken()) return
@@ -52,12 +55,16 @@ export function LoginPage() {
     const email = String(form.get("email") ?? "")
     const password = String(form.get("password") ?? "")
     const website = String(form.get("website") ?? "")
+    if (!turnstileToken) {
+      setFeedback("Please complete the verification check.")
+      return
+    }
     setPending(true)
     setFeedback("")
     try {
       const tokens = await api<TokenResponse>("/auth/token", {
         method: "POST",
-        body: JSON.stringify({ email, password, website }),
+        body: JSON.stringify({ email, password, website, turnstileToken }),
       })
       if (tokens.mfaRequired && tokens.challengeId) {
         setChallengeId(tokens.challengeId)
@@ -66,11 +73,13 @@ export function LoginPage() {
       }
       if (!tokens.accessToken) {
         setFeedback("Sign-in did not return an access token.")
+        setTurnstileReset((count) => count + 1)
         return
       }
       await completeSignIn(tokens.accessToken)
     } catch (error) {
       setFeedback(errorMessage(error))
+      setTurnstileReset((count) => count + 1)
     } finally {
       setPending(false)
     }
@@ -239,7 +248,9 @@ export function LoginPage() {
 
                 <button type="button" className="self-start text-[11px] font-medium text-[#C65A32] hover:text-[#A44323]" onClick={() => { setForgotOpen(true); setFeedback(""); setForgotSent(false); setForgotNotice("") }}>Forgot password?</button>
 
-                <button type="submit" disabled={pending} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
+                <TurnstileField action="login" onToken={setTurnstileToken} resetSignal={turnstileReset} />
+
+                <button type="submit" disabled={pending || !turnstileToken} className="button-primary !min-h-11 !w-full !justify-between !rounded-md !px-4 !text-xs disabled:opacity-70">
                   <span>{pending ? "Signing in…" : "Sign in"}</span><ArrowRight size={15} />
                 </button>
               </form>
