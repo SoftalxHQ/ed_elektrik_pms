@@ -12,16 +12,24 @@ export class ApiError extends Error {
   }
 }
 
+function isLanHost(hostname: string) {
+  if (/^10\.\d+\.\d+\.\d+$/.test(hostname)) return true
+  if (/^192\.168\.\d+\.\d+$/.test(hostname)) return true
+  const match = hostname.match(/^172\.(\d+)\.\d+\.\d+$/)
+  if (!match) return false
+  const second = Number(match[1])
+  return second >= 16 && second <= 31
+}
+
 export function getApiUrl() {
-  const fallback = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api"
-  const port = process.env.NEXT_PUBLIC_API_PORT ?? "3001"
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname
-    if (host && host !== "localhost" && host !== "127.0.0.1") {
-      return `${window.location.protocol}//${host}:${port}/api`
-    }
+  const configured = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api"
+  if (typeof window === "undefined") return configured
+  const host = window.location.hostname
+  if (isLanHost(host)) {
+    const port = process.env.NEXT_PUBLIC_API_PORT ?? "3001"
+    return `${window.location.protocol}//${host}:${port}/api`
   }
-  return fallback
+  return configured
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -43,7 +51,12 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     })
   } catch (error) {
     if (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) {
-      throw new ApiError("Could not reach the API. Check that it is running and that you are using this computer's Wi-Fi address, not localhost.", 0)
+      throw new ApiError(
+        isLanHost(window.location.hostname)
+          ? "Could not reach the API. Check that it is running and that you are using this computer's Wi-Fi address, not localhost."
+          : "Could not reach the API. Check NEXT_PUBLIC_API_URL and that the API is running.",
+        0,
+      )
     }
     throw new ApiError("Could not reach the API.", 0)
   }

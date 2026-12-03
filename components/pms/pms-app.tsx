@@ -656,7 +656,7 @@ export function PmsApp() {
       return (
         <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#FBFAF7] px-6 text-center">
           <p className="max-w-sm text-sm text-[#A44323]">{bootError}</p>
-          <p className="max-w-sm text-[11px] text-[#737A75]">On a phone, open this computer&apos;s Wi-Fi address (not localhost) while the API is running.</p>
+          <p className="max-w-sm text-[11px] text-[#737A75]">If you are on this computer, confirm the API is running. On a phone on the same Wi-Fi, open this computer&apos;s LAN address, not localhost. On pms.edelektrik.com, set NEXT_PUBLIC_API_URL to https://api-v1.edelektrik.com/api.</p>
           <button type="button" className="button-primary" onClick={() => { clearToken(); router.replace("/login") }}>Sign in</button>
         </div>
       )
