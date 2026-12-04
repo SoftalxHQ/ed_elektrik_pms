@@ -82,13 +82,13 @@
 }
 
 * { box-sizing: border-box; }
-html { min-height: 100%; background: var(--background); }
-body { min-height: 100vh; margin: 0; background: var(--background); color: var(--foreground); font-family: "Manrope", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
+html { max-width: 100%; min-height: 100%; overflow-x: clip; background: var(--background); }
+body { max-width: 100%; min-height: 100vh; margin: 0; overflow-x: clip; background: var(--background); color: var(--foreground); font-family: "Manrope", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #F36B38; outline-offset: 2px; }
 
-.pms-app { min-height: 100vh; }
+.pms-app { max-width: 100%; min-height: 100vh; overflow-x: clip; }
 .sidebar-shell { position: fixed; inset: 0 auto 0 0; z-index: 45; display: flex; width: 252px; flex-direction: column; background: #171C1B; color: #fff; transition: width 180ms ease, transform 180ms ease; }
 .sidebar-shell.sidebar-collapsed { width: 74px; }
 .sidebar-brand-copy, .sidebar-section-label, .sidebar-link-label, .sidebar-count, .sidebar-status, .sidebar-profile-copy, .sidebar-collapse span { transition: opacity 120ms ease; }
@@ -111,7 +111,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .sidebar-count { margin-left: auto; display: inline-flex; min-width: 19px; height: 19px; align-items: center; justify-content: center; padding: 0 5px; border-radius: 10px; background: rgb(255 255 255 / 8%); color: #D9DBD8; font-size: 10px; font-weight: 600; line-height: 1; text-align: center; }
 .icon-button-sidebar { display: inline-flex; size: 30px; align-items: center; justify-content: center; border: 0; background: transparent; color: rgb(255 255 255 / 65%); }
 
-.app-main { min-width: 0; min-height: 100vh; margin-left: 252px; overflow-x: hidden; transition: margin-left 180ms ease; }
+.app-main { min-width: 0; max-width: 100%; min-height: 100vh; margin-left: 252px; overflow-x: clip; transition: margin-left 180ms ease; }
 .app-main-collapsed { margin-left: 74px; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; height: 65px; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid #E5E5DF; background: rgb(255 255 255 / 94%); padding: 0 30px; backdrop-filter: blur(12px); }
 .topbar-actions { display: flex; min-width: 0; align-items: center; gap: 15px; }
@@ -135,7 +135,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .page-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #E8E7E0; padding-top: 13px; color: #8D938E; font-size: 9px; letter-spacing: .03em; }
 .page-footer span:first-child { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .section-kicker { color: #A45D42; font-size: 9px; font-weight: 700; letter-spacing: .15em; }
-.surface-card { overflow: hidden; border: 1px solid #E5E5DF; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgb(23 28 27 / 2%); }
+.surface-card { max-width: 100%; overflow: hidden; border: 1px solid #E5E5DF; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgb(23 28 27 / 2%); }
+.table-scroll { display: block; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; contain: inline-size; }
+.table-scroll .data-table { width: max-content; min-width: 850px; }
+.table-scroll .data-table td { overflow-wrap: anywhere; }
 .metric-card { display: block; min-height: 132px; border: 1px solid #E5E5DF; border-radius: 6px; background: #fff; padding: 17px 18px 14px; box-shadow: 0 1px 2px rgb(23 28 27 / 2%); }
 .metric-icon { display: inline-flex; width: 33px; height: 33px; align-items: center; justify-content: center; border-radius: 5px; background: #F5F3ED; color: #68716A; }
 .metric-icon-green { background: #EDF5EF; color: #548464; }

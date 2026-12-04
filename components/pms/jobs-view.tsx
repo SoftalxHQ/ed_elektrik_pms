@@ -111,13 +111,13 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         <button type="button" onClick={() => setSortNewest((value) => !value)} className="button-secondary h-9"><ArrowDownWideNarrow size={14} /> {sortNewest ? "Newest first" : "Oldest first"}</button>
       </div>
 
-      <section className="surface-card min-w-0 overflow-hidden" aria-label="Job records">
+      <section className="surface-card min-w-0 max-w-full" aria-label="Job records">
         <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
           <div><h3 className="text-sm font-semibold text-[#202623]">All jobs</h3><p className="mt-1 text-[11px] text-[#838A85]">{filtered.length} {filtered.length === 1 ? "record" : "records"}</p></div>
           <span className="hidden items-center gap-1.5 text-[11px] text-[#8A908C] sm:inline-flex"><Search size={13} /> Search by FN or customer</span>
         </div>
-        {filtered.length ? <div className="max-w-full overflow-x-auto overscroll-x-contain">
-          <table className="data-table min-w-[850px]">
+        {filtered.length ? <div className="table-scroll">
+          <table className="data-table">
             <thead><tr><th>FN / Customer</th><th>Installation</th><th>Assigned staff</th><th>Scheduled date</th><th>Job status</th><th>Payment status</th>{canManage ? <th>Client payment</th> : null}</tr></thead>
             <tbody>{filtered.map((job) => <tr key={job.id}>
               <td><button type="button" onClick={() => setSelectedJobId(job.id)} className="text-left" aria-label={`View job details for ${job.fn}`}><span className="block font-semibold text-[#252C28] underline decoration-transparent underline-offset-2 hover:decoration-current">{job.fn}</span><span className="mt-1 block text-[11px] text-[#7C847E]">{job.customer}</span></button></td>
