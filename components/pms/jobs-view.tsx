@@ -76,22 +76,22 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
   }, [selectedJob])
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
           <p className="section-kicker">{companyName.toUpperCase()} · OPERATIONS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{companyName} jobs</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] break-words text-[#171C1B] sm:text-[31px]">{companyName} jobs</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">{canManage ? "Create, assign and track every job by its unique FN." : "View your assigned jobs and report completed field work."}</p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button type="button" disabled={!jobs.length} onClick={() => { void exportJobsXlsx(filtered, canManage, companyName) }} className="button-secondary disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} /> Export XLSX</button>
           {canManage && onImportJobs && <button type="button" onClick={() => setImportOpen(true)} className="button-secondary"><Upload size={14} /> Import jobs</button>}
           {canManage && <button type="button" onClick={onCreate} className="button-primary"><Plus size={16} /> New job</button>}
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:p-3.5">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-col gap-3 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:p-3.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="job-status-filter">Filter by job status</label>
           <select id="job-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="filter-select"><option>All statuses</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select>
           <StaffSelect
@@ -111,12 +111,12 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
         <button type="button" onClick={() => setSortNewest((value) => !value)} className="button-secondary h-9"><ArrowDownWideNarrow size={14} /> {sortNewest ? "Newest first" : "Oldest first"}</button>
       </div>
 
-      <section className="surface-card overflow-hidden" aria-label="Job records">
+      <section className="surface-card min-w-0 overflow-hidden" aria-label="Job records">
         <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
           <div><h3 className="text-sm font-semibold text-[#202623]">All jobs</h3><p className="mt-1 text-[11px] text-[#838A85]">{filtered.length} {filtered.length === 1 ? "record" : "records"}</p></div>
           <span className="hidden items-center gap-1.5 text-[11px] text-[#8A908C] sm:inline-flex"><Search size={13} /> Search by FN or customer</span>
         </div>
-        {filtered.length ? <div className="overflow-x-auto">
+        {filtered.length ? <div className="max-w-full overflow-x-auto overscroll-x-contain">
           <table className="data-table min-w-[850px]">
             <thead><tr><th>FN / Customer</th><th>Installation</th><th>Assigned staff</th><th>Scheduled date</th><th>Job status</th><th>Payment status</th>{canManage ? <th>Client payment</th> : null}</tr></thead>
             <tbody>{filtered.map((job) => <tr key={job.id}>

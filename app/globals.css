@@ -111,7 +111,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .sidebar-count { margin-left: auto; display: inline-flex; min-width: 19px; height: 19px; align-items: center; justify-content: center; padding: 0 5px; border-radius: 10px; background: rgb(255 255 255 / 8%); color: #D9DBD8; font-size: 10px; font-weight: 600; line-height: 1; text-align: center; }
 .icon-button-sidebar { display: inline-flex; size: 30px; align-items: center; justify-content: center; border: 0; background: transparent; color: rgb(255 255 255 / 65%); }
 
-.app-main { min-height: 100vh; margin-left: 252px; transition: margin-left 180ms ease; }
+.app-main { min-width: 0; min-height: 100vh; margin-left: 252px; overflow-x: hidden; transition: margin-left 180ms ease; }
 .app-main-collapsed { margin-left: 74px; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; height: 65px; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid #E5E5DF; background: rgb(255 255 255 / 94%); padding: 0 30px; backdrop-filter: blur(12px); }
 .topbar-actions { display: flex; min-width: 0; align-items: center; gap: 15px; }
@@ -130,8 +130,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .staff-row-menu { position: fixed; z-index: 70; width: 180px; overflow: hidden; border: 1px solid #E5E5DF; border-radius: 7px; background: #fff; box-shadow: 0 16px 44px rgb(23 28 27 / 16%); padding: 4px; }
 .staff-row-menu-item { display: block; width: 100%; border: 0; border-radius: 5px; background: transparent; padding: 8px 10px; text-align: left; color: #454D47; font-size: 12px; font-weight: 500; }
 .staff-row-menu-item:hover { background: #F7F6F1; }
-.page-content { display: flex; min-height: calc(100vh - 65px); flex-direction: column; gap: 24px; padding: 27px 30px 15px; }
-.page-content > :first-child { flex: 1; }
+.page-content { display: flex; min-width: 0; min-height: calc(100vh - 65px); flex-direction: column; gap: 24px; padding: 27px 30px 15px; }
+.page-content > :first-child { min-width: 0; flex: 1; }
 .page-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #E8E7E0; padding-top: 13px; color: #8D938E; font-size: 9px; letter-spacing: .03em; }
 .page-footer span:first-child { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .section-kicker { color: #A45D42; font-size: 9px; font-weight: 700; letter-spacing: .15em; }

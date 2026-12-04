@@ -103,7 +103,7 @@ export function SearchableSelect({
   }, [query])
 
   return (
-    <label className={`field-label ${compact ? "min-w-[180px]" : ""} ${hideLabel ? "!gap-0" : ""}`} htmlFor={inputId}>
+    <label className={`field-label ${compact ? "min-w-0 sm:min-w-[180px]" : ""} ${hideLabel ? "!gap-0" : ""}`} htmlFor={inputId}>
       <span className={hideLabel ? "sr-only" : "field-label-copy"}>
         <span>{label}</span>
         {required && <span className="field-required" aria-hidden="true">*</span>}
