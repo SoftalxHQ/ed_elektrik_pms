@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 import {
   PERMISSION_GROUPS,
@@ -124,21 +125,21 @@ export function StaffDialog({
     }
   }
 
-  return (
+  const dialog = (
     <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="staff-dialog-title" className="dialog-panel w-full max-w-[640px]">
-        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
-          <div>
-            <p className="section-kicker">WORKFORCE</p>
-            <h2 id="staff-dialog-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{isEdit ? "Edit staff member" : "Add staff member"}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
-        </div>
-        <div className="flex shrink-0 gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
-          <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "profile" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => setTab("profile")}>Profile</button>
-          <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "permissions" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => setTab("permissions")}>Permissions</button>
-        </div>
+      <section role="dialog" aria-modal="true" aria-labelledby="staff-dialog-title" className="dialog-panel h-[100dvh] w-full max-w-[640px] sm:h-auto">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+            <div>
+              <p className="section-kicker">WORKFORCE</p>
+              <h2 id="staff-dialog-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{isEdit ? "Edit staff member" : "Add staff member"}</h2>
+            </div>
+            <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
+          </div>
+          <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#EAEAE3] px-5 sm:px-6">
+            <button type="button" className={`shrink-0 px-3 py-2.5 text-[11px] font-semibold ${tab === "profile" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => setTab("profile")}>Profile</button>
+            <button type="button" className={`shrink-0 px-3 py-2.5 text-[11px] font-semibold ${tab === "permissions" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => setTab("permissions")}>Permissions</button>
+          </div>
           <div className="dialog-body form-fields px-5 py-5 sm:px-6">
             {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
             {tab === "profile" && (
@@ -213,9 +214,9 @@ export function StaffDialog({
                     <legend className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#737A75]">{group.label}</legend>
                     <div className="mt-1 grid gap-1.5">
                       {group.keys.map((key) => (
-                        <label key={key} className={`flex items-center gap-2 rounded px-1.5 py-1 text-[11px] ${canEditPermissions ? "cursor-pointer hover:bg-[#F7F6F1]" : "opacity-70"}`}>
-                          <input type="checkbox" checked={permissions.includes(key)} disabled={!canEditPermissions} onChange={() => togglePermission(key)} />
-                          <span className="font-medium text-[#3B423E]">{PERMISSION_LABELS[key]}</span>
+                        <label key={key} className={`flex min-w-0 items-start gap-2 rounded px-1.5 py-1 text-[11px] ${canEditPermissions ? "cursor-pointer hover:bg-[#F7F6F1]" : "opacity-70"}`}>
+                          <input className="mt-0.5 shrink-0" type="checkbox" checked={permissions.includes(key)} disabled={!canEditPermissions} onChange={() => togglePermission(key)} />
+                          <span className="min-w-0 flex-1 font-medium leading-snug break-words text-[#3B423E]">{PERMISSION_LABELS[key]}</span>
                           <span className="ml-auto hidden font-mono text-[9px] text-[#8A908C] sm:inline">{key}</span>
                         </label>
                       ))}
@@ -233,6 +234,8 @@ export function StaffDialog({
       </section>
     </div>
   )
+
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body)
 }
 
 function Field({

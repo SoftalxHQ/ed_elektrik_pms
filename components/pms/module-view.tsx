@@ -183,6 +183,183 @@ function Heading({ title, kicker, description, action, extra, onCreate }: { titl
   return <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="section-kicker">{kicker}</p><h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{title}</h2><p className="mt-1.5 text-sm text-[#737A75]">{description}</p></div>{(action || extra) && <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">{extra}{action && <button type="button" onClick={() => onCreate(action.kind)} className="button-primary"><Plus size={16} />{action.label}</button>}</div>}</div>
 }
 
+function StaffDirectory({
+  heading,
+  staff,
+  jobs,
+  queries,
+  filteredStaff,
+  visibleStaff,
+  staffSearch,
+  staffRoleFilter,
+  staffStatusFilter,
+  staffPageIndex,
+  pageCount,
+  canManageStaff,
+  canCreate,
+  canIssueQuery,
+  onCreate,
+  onUpdateStaff,
+  onEditStaff,
+  onIssueQuery,
+  setStaffSearch,
+  setStaffRoleFilter,
+  setStaffStatusFilter,
+  setStaffPageIndex,
+  profileStaff,
+  catalog,
+  movements,
+  damageReports,
+  payments,
+  reports,
+  onCloseProfile,
+  onOpenProfile,
+}: {
+  heading: ReactNode
+  staff: StaffRecord[]
+  jobs: JobRecord[]
+  queries: StaffQuery[]
+  filteredStaff: StaffRecord[]
+  visibleStaff: StaffRecord[]
+  staffSearch: string
+  staffRoleFilter: string
+  staffStatusFilter: string
+  staffPageIndex: number
+  pageCount: number
+  canManageStaff: boolean
+  canCreate: boolean
+  canIssueQuery: boolean
+  onCreate: (kind: RecordKind) => void
+  onUpdateStaff: (id: string, status: StaffRecord["status"]) => void
+  onEditStaff?: (member: StaffRecord) => void
+  onIssueQuery?: (staffId: string) => void
+  setStaffSearch: (value: string) => void
+  setStaffRoleFilter: (value: string) => void
+  setStaffStatusFilter: (value: string) => void
+  setStaffPageIndex: (value: number) => void
+  profileStaff?: StaffRecord
+  catalog: MaterialRecord[]
+  movements: StockMovement[]
+  damageReports: DamageReport[]
+  payments: SessionRecord[]
+  reports: SessionRecord[]
+  onCloseProfile: () => void
+  onOpenProfile: (id: string) => void
+}) {
+  function assignedJobs(member: StaffRecord) {
+    return jobs.filter((job) => job.staffIds?.includes(member.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === member.name.toLowerCase()))
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {heading}
+      <div className="flex flex-col gap-2 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center">
+        <label className="sr-only" htmlFor="staff-search">Search staff</label>
+        <input id="staff-search" className="field-input sm:max-w-xs" value={staffSearch} onChange={(event) => { setStaffSearch(event.target.value); setStaffPageIndex(1) }} placeholder="Search name, email or staff ID" />
+        <label className="sr-only" htmlFor="staff-role-filter">Filter by role</label>
+        <select id="staff-role-filter" className="filter-select w-full sm:w-auto" value={staffRoleFilter} onChange={(event) => { setStaffRoleFilter(event.target.value); setStaffPageIndex(1) }}><option>All roles</option>{staffRoles.map((role) => <option key={role}>{role}</option>)}</select>
+        <label className="sr-only" htmlFor="staff-status-filter">Filter by account status</label>
+        <select id="staff-status-filter" className="filter-select w-full sm:w-auto" value={staffStatusFilter} onChange={(event) => { setStaffStatusFilter(event.target.value); setStaffPageIndex(1) }}><option>All statuses</option><option>Active</option><option>Pending activation</option><option>Suspended</option></select>
+        <span className="text-[10px] text-[#838A85] sm:ml-auto">{filteredStaff.length} results</span>
+      </div>
+      <section className="surface-card overflow-hidden">
+        <div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6">
+          <h3 className="text-sm font-semibold text-[#202623]">Staff directory</h3>
+          <p className="mt-1 text-[11px] text-[#838A85]">{filteredStaff.length} of {staff.length} staff members</p>
+        </div>
+        {filteredStaff.length ? (
+          <>
+            <div className="divide-y divide-[#F0F0EB] sm:hidden">
+              {visibleStaff.map((member) => {
+                const jobsForMember = assignedJobs(member)
+                return (
+                  <article key={member.id} className="flex flex-col gap-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#252C28]">{member.name}</p>
+                        <p className="mt-0.5 text-[11px] text-[#8A908C]">{member.staffId} · {member.role}</p>
+                        <p className="mt-1 break-words text-[11px] text-[#5F6761]">{member.email}</p>
+                        <p className="mt-0.5 text-[11px] text-[#8A908C]">{member.phone || "No phone provided"}</p>
+                      </div>
+                      <StaffRowMenu member={member} canManageStaff={canManageStaff} canIssueQuery={canIssueQuery} onEdit={onEditStaff} onIssueQuery={onIssueQuery} onView={() => onOpenProfile(member.id)} />
+                    </div>
+                    <dl className="grid grid-cols-2 gap-2 text-[11px] text-[#5F6761]">
+                      <div><dt className="text-[9px] font-semibold uppercase tracking-wide text-[#838A85]">Supervisor</dt><dd className="mt-0.5">{member.supervisor || "—"}</dd></div>
+                      <div><dt className="text-[9px] font-semibold uppercase tracking-wide text-[#838A85]">Completed / paid</dt><dd className="mt-0.5">{jobsForMember.filter((job) => job.status === "Completed").length} · {jobsForMember.filter((job) => job.paymentStatus === "Paid").length} paid</dd></div>
+                    </dl>
+                    {canManageStaff ? (
+                      <>
+                        <label className="sr-only" htmlFor={`staff-status-card-${member.id}`}>Account status for {member.name}</label>
+                        <select id={`staff-status-card-${member.id}`} className="status-select w-full max-w-none" data-status={member.status} value={member.status} onChange={(event) => onUpdateStaff(member.id, event.target.value as StaffRecord["status"])}><option>Active</option><option>Pending activation</option><option>Suspended</option></select>
+                      </>
+                    ) : (
+                      <span className="status-badge self-start" data-status={member.status}>{member.status}</span>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="data-table min-w-[1080px]">
+                <thead>
+                  <tr>
+                    <th>Staff</th>
+                    <th>Contact</th>
+                    <th>Role</th>
+                    <th>Supervisor</th>
+                    <th>Completed</th>
+                    <th>Paid</th>
+                    <th>Unpaid</th>
+                    <th>Queries</th>
+                    <th>Account status</th>
+                    <th className="w-12"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleStaff.map((member) => {
+                    const jobsForMember = assignedJobs(member)
+                    return (
+                      <tr key={member.id}>
+                        <td><span className="font-semibold text-[#252C28]">{member.name}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{member.staffId}</span></td>
+                        <td><span>{member.email}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{member.phone || "No phone provided"}</span></td>
+                        <td>{member.role}</td>
+                        <td>{member.supervisor || "—"}</td>
+                        <td>{jobsForMember.filter((job) => job.status === "Completed").length}</td>
+                        <td>{jobsForMember.filter((job) => job.paymentStatus === "Paid").length}</td>
+                        <td>{jobsForMember.filter((job) => job.paymentStatus === "Unpaid").length}</td>
+                        <td>{queries.filter((query) => query.staffId === member.id && query.status === "Approved").length}</td>
+                        <td>{canManageStaff ? <><label className="sr-only" htmlFor={`staff-status-${member.id}`}>Account status for {member.name}</label><select id={`staff-status-${member.id}`} className="status-select" data-status={member.status} value={member.status} onChange={(event) => onUpdateStaff(member.id, event.target.value as StaffRecord["status"])}><option>Active</option><option>Pending activation</option><option>Suspended</option></select></> : <span className="status-badge" data-status={member.status}>{member.status}</span>}</td>
+                        <td><StaffRowMenu member={member} canManageStaff={canManageStaff} canIssueQuery={canIssueQuery} onEdit={onEditStaff} onIssueQuery={onIssueQuery} onView={() => onOpenProfile(member.id)} /></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <EmptyPanel icon={UsersRound} title="No staff members yet" description="Add a staff member. A temporary password is emailed so they can sign in. There is no public sign-up." action={canCreate ? { label: "Add staff", onClick: () => onCreate("staff") } : undefined} />
+        )}
+      </section>
+      {profileStaff && (
+        <StaffProfileDialog
+          member={profileStaff}
+          jobs={jobs}
+          catalog={catalog}
+          movements={movements}
+          damageReports={damageReports}
+          payments={payments}
+          reports={reports}
+          queries={queries}
+          onClose={onCloseProfile}
+        />
+      )}
+      <PaginationBar page={Math.min(staffPageIndex, pageCount)} pageCount={pageCount} onPageChange={setStaffPageIndex} />
+      <p className="text-[11px] text-[#878E89]">Suspending an account blocks further access until it is set back to Active.</p>
+    </div>
+  )
+}
+
 export function ModuleView({ page, jobs, staff, catalog, movements, damageReports, payments, reports, onCreate, canCreate = true, onImportPayments, pendingPayoutCount = 0, onOpenPayouts, onUpdateStaff, onEditStaff, canManageStaff = false, viewer, showCompanySettings = false, onCompanySettingsSaved, notices = [], onMarkNoticeRead, onMarkAllNoticesRead, onDeleteNotice, onDeleteAllNotices, queries = [], canIssueQuery = false, onIssueQuery }: ModuleViewProps) {
   const company = useCompanySettings()
   const [importPaymentsOpen, setImportPaymentsOpen] = useState(false)
@@ -202,7 +379,40 @@ export function ModuleView({ page, jobs, staff, catalog, movements, damageReport
     {pendingPayoutCount > 0 && onOpenPayouts ? <button type="button" className="button-secondary" onClick={onOpenPayouts}>View pending payouts{pendingPayoutCount ? ` (${pendingPayoutCount})` : ""}</button> : null}
   </> : undefined} onCreate={onCreate} />
 
-  if (page === "staff") return <div className="flex flex-col gap-5">{heading}<div className="flex flex-col gap-2 rounded-md border border-[#E5E5DF] bg-white p-3 sm:flex-row sm:items-center"><label className="sr-only" htmlFor="staff-search">Search staff</label><input id="staff-search" className="field-input sm:max-w-xs" value={staffSearch} onChange={(event) => { setStaffSearch(event.target.value); setStaffPageIndex(1) }} placeholder="Search name, email or staff ID" /><label className="sr-only" htmlFor="staff-role-filter">Filter by role</label><select id="staff-role-filter" className="filter-select" value={staffRoleFilter} onChange={(event) => { setStaffRoleFilter(event.target.value); setStaffPageIndex(1) }}><option>All roles</option>{staffRoles.map((role) => <option key={role}>{role}</option>)}</select><label className="sr-only" htmlFor="staff-status-filter">Filter by account status</label><select id="staff-status-filter" className="filter-select" value={staffStatusFilter} onChange={(event) => { setStaffStatusFilter(event.target.value); setStaffPageIndex(1) }}><option>All statuses</option><option>Active</option><option>Pending activation</option><option>Suspended</option></select><span className="ml-auto text-[10px] text-[#838A85]">{filteredStaff.length} results</span></div><section className="surface-card overflow-hidden"><div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><h3 className="text-sm font-semibold text-[#202623]">Staff directory</h3><p className="mt-1 text-[11px] text-[#838A85]">{filteredStaff.length} of {staff.length} staff members</p></div>{filteredStaff.length ? <div className="overflow-x-auto"><table className="data-table min-w-[1080px]"><thead><tr><th>Staff</th><th>Contact</th><th>Role</th><th>Supervisor</th><th>Completed</th><th>Paid</th><th>Unpaid</th><th>Queries</th><th>Account status</th><th className="w-12"><span className="sr-only">Actions</span></th></tr></thead><tbody>{visibleStaff.map((staff) => { const assignedJobs = jobs.filter((job) => job.staffIds?.includes(staff.id) || job.staff.split(",").some((name) => name.trim().toLowerCase() === staff.name.toLowerCase())); return <tr key={staff.id}><td><span className="font-semibold text-[#252C28]">{staff.name}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{staff.staffId}</span></td><td><span>{staff.email}</span><span className="mt-1 block text-[11px] text-[#8A908C]">{staff.phone || "No phone provided"}</span></td><td>{staff.role}</td><td>{staff.supervisor || "—"}</td><td>{assignedJobs.filter((job) => job.status === "Completed").length}</td><td>{assignedJobs.filter((job) => job.paymentStatus === "Paid").length}</td><td>{assignedJobs.filter((job) => job.paymentStatus === "Unpaid").length}</td><td>{(queries ?? []).filter((query) => query.staffId === staff.id && query.status === "Approved").length}</td><td>{canManageStaff ? <><label className="sr-only" htmlFor={`staff-status-${staff.id}`}>Account status for {staff.name}</label><select id={`staff-status-${staff.id}`} className="status-select" data-status={staff.status} value={staff.status} onChange={(event) => onUpdateStaff(staff.id, event.target.value as StaffRecord["status"])}><option>Active</option><option>Pending activation</option><option>Suspended</option></select></> : <span className="status-badge" data-status={staff.status}>{staff.status}</span>}</td><td><StaffRowMenu member={staff} canManageStaff={canManageStaff} canIssueQuery={canIssueQuery} onEdit={onEditStaff} onIssueQuery={onIssueQuery} onView={() => setProfileStaffId(staff.id)} /></td></tr> })}</tbody></table></div> : <EmptyPanel icon={UsersRound} title="No staff members yet" description="Add a staff member. A temporary password is emailed so they can sign in. There is no public sign-up." action={{ label: "Add staff", onClick: () => onCreate("staff") }} />}</section>{profileStaff && <StaffProfileDialog member={profileStaff} jobs={jobs} catalog={catalog} movements={movements} damageReports={damageReports} payments={payments} reports={reports} queries={queries} onClose={() => setProfileStaffId(null)} />} <PaginationBar page={Math.min(staffPageIndex, pageCount)} pageCount={pageCount} onPageChange={setStaffPageIndex} /><p className="text-[11px] text-[#878E89]">Suspending an account blocks further access until it is set back to Active.</p></div>
+  if (page === "staff") return (
+    <StaffDirectory
+      heading={heading}
+      staff={staff}
+      jobs={jobs}
+      queries={queries ?? []}
+      filteredStaff={filteredStaff}
+      visibleStaff={visibleStaff}
+      staffSearch={staffSearch}
+      staffRoleFilter={staffRoleFilter}
+      staffStatusFilter={staffStatusFilter}
+      staffPageIndex={staffPageIndex}
+      pageCount={pageCount}
+      canManageStaff={canManageStaff}
+      canCreate={canCreate}
+      canIssueQuery={canIssueQuery}
+      onCreate={onCreate}
+      onUpdateStaff={onUpdateStaff}
+      onEditStaff={onEditStaff}
+      onIssueQuery={onIssueQuery}
+      setStaffSearch={setStaffSearch}
+      setStaffRoleFilter={setStaffRoleFilter}
+      setStaffStatusFilter={setStaffStatusFilter}
+      setStaffPageIndex={setStaffPageIndex}
+      profileStaff={profileStaff}
+      catalog={catalog}
+      movements={movements}
+      damageReports={damageReports}
+      payments={payments}
+      reports={reports}
+      onCloseProfile={() => setProfileStaffId(null)}
+      onOpenProfile={(id) => setProfileStaffId(id)}
+    />
+  )
 
   if (page === "payments") return <div className="flex flex-col gap-5">{heading}{importPaymentsOpen && onImportPayments && <PaymentImportDialog jobs={jobs} staff={staff} companyName={company.name} onClose={() => setImportPaymentsOpen(false)} onImport={onImportPayments} />}<div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${canCreate ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}><SmallMetric label="Payment records" value={payments.length} /><SmallMetric label="Paid jobs" value={new Set(payments.filter((entry) => entry.status === "Paid").map((entry) => entry.jobId || entry.primary)).size} /><SmallMetric label="Paid to staff" value={formatMoney(payments.reduce((sum, entry) => sum + (entry.amountKobo ?? 0) / 100, 0), company.currency)} />{canCreate ? <SmallMetric label="Awaiting remaining 20%" value={jobs.filter((job) => job.clientPaymentShare === "80%").length} /> : null}</div><PaymentsHistory payments={payments} jobs={jobs} canCreate={canCreate} company={company} onCreate={() => onCreate("payment")} /></div>
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 import { useToast } from "./app-toast"
 import { api, errorMessage } from "@/lib/api"
@@ -39,9 +40,9 @@ export function StaffProfileDialog({
     return () => document.removeEventListener("keydown", handleKeyDown)
   }, [onClose])
 
-  return (
+  const dialog = (
     <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="staff-profile-title" className="dialog-panel w-full max-w-[720px]">
+      <section role="dialog" aria-modal="true" aria-labelledby="staff-profile-title" className="dialog-panel h-[100dvh] w-full max-w-[720px] sm:h-auto">
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STAFF PROFILE</p>
@@ -69,6 +70,8 @@ export function StaffProfileDialog({
       </section>
     </div>
   )
+
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body)
 }
 
 export function StaffProfilePanel({
