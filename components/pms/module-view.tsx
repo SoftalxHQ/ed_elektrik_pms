@@ -298,8 +298,8 @@ function NotificationsInbox({
         )}
       </section>
       {pending && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101513]/55 p-5 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setPending(null) }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="delete-notice-title" className="dialog-panel w-full max-w-[400px] !rounded-lg">
+        <div className="dialog-scrim dialog-scrim-raised" onMouseDown={(event) => { if (event.target === event.currentTarget) setPending(null) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-notice-title" className="dialog-panel w-full max-w-[400px]">
             <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4">
               <div>
                 <p className="section-kicker">NOTIFICATIONS</p>
@@ -315,7 +315,7 @@ function NotificationsInbox({
               </div>
               <button type="button" onClick={() => setPending(null)} className="icon-button" aria-label="Cancel delete"><X size={17} /></button>
             </div>
-            <div className="flex justify-end gap-2 px-5 py-4">
+            <div className="dialog-actions">
               <button type="button" className="button-secondary" onClick={() => setPending(null)}>Cancel</button>
               <button type="button" className="button-primary" onClick={confirmDelete}>{pending.kind === "all" ? "Clear inbox" : "Delete"}</button>
             </div>

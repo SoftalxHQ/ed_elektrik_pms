@@ -125,21 +125,21 @@ export function StaffDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="staff-dialog-title" className="dialog-panel w-full max-w-[640px]">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">WORKFORCE</p>
             <h2 id="staff-dialog-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{isEdit ? "Edit staff member" : "Add staff member"}</h2>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
-        <div className="flex gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
+        <div className="flex shrink-0 gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
           <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "profile" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => setTab("profile")}>Profile</button>
           <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "permissions" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => setTab("permissions")}>Permissions</button>
         </div>
-        <form onSubmit={submit} className="flex max-h-[calc(100dvh-160px)] flex-col">
-          <div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="dialog-body form-fields px-5 py-5 sm:px-6">
             {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
             {tab === "profile" && (
               <>
@@ -216,7 +216,7 @@ export function StaffDialog({
                         <label key={key} className={`flex items-center gap-2 rounded px-1.5 py-1 text-[11px] ${canEditPermissions ? "cursor-pointer hover:bg-[#F7F6F1]" : "opacity-70"}`}>
                           <input type="checkbox" checked={permissions.includes(key)} disabled={!canEditPermissions} onChange={() => togglePermission(key)} />
                           <span className="font-medium text-[#3B423E]">{PERMISSION_LABELS[key]}</span>
-                          <span className="ml-auto font-mono text-[9px] text-[#8A908C]">{key}</span>
+                          <span className="ml-auto hidden font-mono text-[9px] text-[#8A908C] sm:inline">{key}</span>
                         </label>
                       ))}
                     </div>
@@ -225,7 +225,7 @@ export function StaffDialog({
               </div>
             )}
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6">
+          <div className="dialog-actions">
             <button type="button" onClick={onClose} className="button-quiet" disabled={saving}>Cancel</button>
             <button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : isEdit ? "Save staff member" : "Add staff member"}</button>
           </div>

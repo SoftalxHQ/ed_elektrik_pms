@@ -172,7 +172,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .button-secondary:disabled { cursor: not-allowed; opacity: .48; }
 .button-quiet { border: 1px solid transparent; background: transparent; color: #68716A; }
 .button-quiet:hover { background: #F2F1EB; }
-.dialog-panel { overflow: hidden; border: 1px solid #E7E6DF; border-radius: 8px 8px 0 0; background: #fff; box-shadow: 0 18px 60px rgb(0 0 0 / 18%); }
+.dialog-scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgb(16 21 19 / 55%); padding: 0; backdrop-filter: blur(2px); }
+.dialog-scrim-raised { z-index: 80; }
+.dialog-panel { display: flex; max-height: 100dvh; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid #E7E6DF; border-radius: 8px 8px 0 0; background: #fff; box-shadow: 0 18px 60px rgb(0 0 0 / 18%); }
+.dialog-body { min-height: 0; flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.dialog-actions { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #EAEAE3; background: #FBFAF7; padding: 14px 20px; }
 .field-label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: #515953; font-size: 10px; font-weight: 600; }
 .field-label-copy { display: flex; min-height: 1.2em; align-items: baseline; gap: 3px; line-height: 1.2; white-space: nowrap; }
 .field-required { color: #CB5D34; }
@@ -194,7 +198,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .import-outcome-paid { border: 1px solid #C4841A; background: #FFC44D; color: #3D2A00; }
 .import-outcome-invalid { border: 1px solid #EBD8D3; background: #FBF1EE; color: #9A5746; }
 
-@media (min-width: 640px) { .dialog-panel { border-radius: 8px; } }
+@media (min-width: 640px) {
+  .dialog-scrim { align-items: center; padding: 20px; }
+  .dialog-panel { border-radius: 8px; }
+}
 @media (max-width: 1023px) {
   .sidebar-shell { width: 252px; transform: translateX(-100%); visibility: hidden; box-shadow: 14px 0 36px rgb(0 0 0 / 10%); transition: width 180ms ease, transform 180ms ease, visibility 0s linear 180ms; }
   .sidebar-shell.sidebar-mobile-open { transform: translateX(0); visibility: visible; transition: width 180ms ease, transform 180ms ease, visibility 0s; }
@@ -228,6 +235,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .session-pill { display: none; }
   .metric-card { min-height: 120px; padding: 15px; }
   .form-grid { grid-template-columns: 1fr; }
+  .dialog-panel { padding-bottom: env(safe-area-inset-bottom); }
+  .dialog-actions { flex-wrap: wrap; }
+  .dialog-actions .button-primary,
+  .dialog-actions .button-quiet,
+  .dialog-actions .button-secondary { flex: 1 1 auto; }
+  .field-label-copy { white-space: normal; }
 }
 
 .app-toast {

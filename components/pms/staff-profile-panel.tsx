@@ -40,9 +40,9 @@ export function StaffProfileDialog({
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="staff-profile-title" className="dialog-panel w-full max-w-[720px]">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STAFF PROFILE</p>
             <h2 id="staff-profile-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{member.name}</h2>
@@ -53,7 +53,7 @@ export function StaffProfileDialog({
             <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
           </div>
         </div>
-        <div className="max-h-[calc(100dvh-140px)] overflow-y-auto">
+        <div className="dialog-body">
           <StaffProfilePanel
             member={member}
             jobs={jobs}

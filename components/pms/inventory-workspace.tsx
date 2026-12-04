@@ -393,7 +393,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       {viewingBatch && <BatchDetailDialog batch={viewingBatch} staff={staff} onClose={() => setViewingBatch(null)} />}
       {viewingCustody && <StaffCustodyDialog member={viewingCustody} materials={materials} movements={movements} onClose={() => setViewingCustody(null)} />}
 
-      {dialog && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex max-h-[calc(100dvh-110px)] flex-col"><div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">{error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
+      {dialog && <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="shrink-0 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex min-h-0 flex-1 flex-col"><div className="dialog-body form-fields px-5 py-5 sm:px-6">{error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
         {dialog === "transfer" && <div className="form-grid"><StaffSelect label="From staff member" value={staffId} onChange={setStaffId} staff={activeStaff} emptyLabel="Select staff" required /><StaffSelect label="To staff member" value={toStaffId} onChange={setToStaffId} staff={activeStaff.filter((member) => member.id !== staffId)} emptyLabel="Select staff" required /></div>}
         {dialog !== "receive" && dialog !== "transfer" && <div className="form-grid"><StaffSelect label="Staff member" value={staffId} onChange={setStaffId} staff={activeStaff} emptyLabel="Select staff" required /><JobSelect label="Related installation FN" value={fn} onChange={setFn} jobs={jobs} allowEmpty emptyLabel="No related installation" /></div>}
         {dialog === "damage" ? <><MaterialSelect label="Material" value={rows[0]?.materialId ?? ""} onChange={(value) => updateRow(0, "materialId", value)} materials={materials.filter((material) => material.active).map((material) => ({ ...material, hint: `custody ${formatQuantity(getLocationBalance(movements, material.id, staffLocation(staffId)), material.unit)}` }))} emptyLabel="Select a material" required /><div className="form-grid"><Field label="Quantity reported" type="number" min="0.001" step="any" value={quantity} onChange={setQuantity} required /><Select label="Damage category" value={category} onChange={setCategory} options={[["Accidental damage during installation", "Accidental damage during installation"], ["Defective", "Material defective before installation"], ["Transportation", "Damaged during transportation"], ["Handling", "Material damaged during handling"], ["Other", "Other"]]} /></div><TextArea label="Explanation" value={explanation} onChange={setExplanation} required /><div className="form-note"><strong>Pending approval</strong><span> Submitting a report does not change warehouse stock or staff custody. Only an approved quantity is accounted for.</span></div></> : <>
@@ -406,7 +406,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
           {dialog === "return" && <div className="form-note"><strong>Confirmed return</strong><span> Staff custody decreases and warehouse stock increases for each returned line.</span></div>}
         </>}
         {dialog !== "damage" && <TextArea label="Remarks" value={notes} onChange={setNotes} />}
-      </div><div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6"><button type="button" className="button-quiet" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : dialog === "damage" ? "Submit for approval" : dialog === "issue" ? "Confirm issuance" : dialog === "transfer" ? "Confirm transfer" : dialog === "consume" ? "Submit daily report" : dialog === "return" ? "Confirm return" : "Record stock receipt"}</button></div></form></section></div>}
+      </div><div className="dialog-actions"><button type="button" className="button-quiet" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : dialog === "damage" ? "Submit for approval" : dialog === "issue" ? "Confirm issuance" : dialog === "transfer" ? "Confirm transfer" : dialog === "consume" ? "Submit daily report" : dialog === "return" ? "Confirm return" : "Record stock receipt"}</button></div></form></section></div>}
     </div>
   )
 }
@@ -508,9 +508,9 @@ function IssuanceBatchTable({ batches, onView }: { batches: MovementBatch[]; onV
 
 function BatchDetailDialog({ batch, staff, onClose }: { batch: MovementBatch; staff: StaffRecord[]; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="issuance-batch-title" className="dialog-panel w-full max-w-[720px]">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STOCK LEDGER</p>
             <h2 id="issuance-batch-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{batch.type}</h2>
@@ -518,7 +518,7 @@ function BatchDetailDialog({ batch, staff, onClose }: { batch: MovementBatch; st
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close issuance details"><X size={17} /></button>
         </div>
-        <div className="max-h-[calc(100dvh-160px)] overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="dialog-body px-5 py-5 sm:px-6">
           <table className="data-table min-w-[620px]">
             <thead>
               <tr>
@@ -709,9 +709,9 @@ function StaffCustodyTable({ staff, materials, movements, onView }: { staff: Sta
 function StaffCustodyDialog({ member, materials, movements, onClose }: { member: StaffRecord; materials: MaterialRecord[]; movements: StockMovement[]; onClose: () => void }) {
   const held = staffHeldMaterials(member, materials, movements)
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="staff-custody-title" className="dialog-panel w-full max-w-[640px]">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STAFF CUSTODY</p>
             <h2 id="staff-custody-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{member.name}</h2>
@@ -719,7 +719,7 @@ function StaffCustodyDialog({ member, materials, movements, onClose }: { member:
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close staff custody details"><X size={17} /></button>
         </div>
-        <div className="max-h-[calc(100dvh-160px)] overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="dialog-body px-5 py-5 sm:px-6">
           {held.length ? (
             <table className="data-table min-w-[480px]">
               <thead>

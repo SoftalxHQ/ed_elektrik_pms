@@ -71,8 +71,8 @@ export function AccountMenu({
         </div>
       </section>}
       {confirmSignOut && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101513]/55 p-5 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmSignOut(false) }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="sign-out-title" className="dialog-panel w-full max-w-[400px] !rounded-lg">
+        <div className="dialog-scrim dialog-scrim-raised" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmSignOut(false) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="sign-out-title" className="dialog-panel w-full max-w-[400px]">
             <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4">
               <div>
                 <p className="section-kicker">ACCOUNT</p>
@@ -81,7 +81,7 @@ export function AccountMenu({
               </div>
               <button type="button" onClick={() => setConfirmSignOut(false)} className="icon-button" aria-label="Cancel sign out"><X size={17} /></button>
             </div>
-            <div className="flex justify-end gap-2 px-5 py-4">
+            <div className="dialog-actions">
               <button type="button" className="button-secondary" onClick={() => setConfirmSignOut(false)}>Cancel</button>
               <button type="button" className="button-primary" onClick={signOut}>Sign out</button>
             </div>

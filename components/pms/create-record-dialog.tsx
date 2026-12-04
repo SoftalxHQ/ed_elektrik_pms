@@ -292,14 +292,14 @@ export function CreateRecordDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="record-dialog-title" className="dialog-panel w-full max-w-[560px]">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div><p className="section-kicker">WORKSPACE</p><h2 id="record-dialog-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{titles[kind]}</h2></div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
-        <form onSubmit={submit} className="flex max-h-[calc(100dvh-110px)] flex-col">
-          <div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="dialog-body form-fields px-5 py-5 sm:px-6">
             {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
             {kind === "job" && <>
               <div className="form-grid"><Field label="FN / Job reference" value={values.fn} onChange={(value) => update("fn", value)} required placeholder="e.g. 2026-0142" /><Field label="Customer name" value={values.customer} onChange={(value) => update("customer", value)} required placeholder="Full name" /></div>
@@ -380,7 +380,7 @@ export function CreateRecordDialog({
               <div className="form-note"><strong>Multiple visits supported</strong><span> Each submission creates a separate report linked to this FN.</span></div>
             </>}
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6">
+          <div className="dialog-actions">
             <button type="button" onClick={onClose} className="button-quiet" disabled={saving}>Cancel</button>
             <button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : kind === "report" ? "Submit job report" : kind === "damage" ? "Submit for approval" : kind === "payment" ? "Record payment" : kind === "staff" ? "Add staff member" : kind === "material" ? "Add material" : kind === "usage" ? "Record usage" : "Create job"}</button>
           </div>

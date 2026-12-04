@@ -160,21 +160,21 @@ export function NewJobReportDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="new-job-report-title" className="dialog-panel w-full max-w-[620px]">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">FIELD REPORTS</p>
             <h2 id="new-job-report-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{source === "new" ? "New job report" : "Existing job report"}</h2>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
-        <form onSubmit={submit} className="flex max-h-[calc(100dvh-110px)] flex-col">
-          <div className="flex gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
             <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "existing" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("existing"); setError("") }}>Existing job</button>
             <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "new" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("new"); setError("") }}>New job</button>
           </div>
-          <div className="form-fields overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="dialog-body form-fields px-5 py-5 sm:px-6">
             {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
             {source === "existing" ? (
             <div className="form-grid">
@@ -269,7 +269,7 @@ export function NewJobReportDialog({
             <TextArea label="Additional remarks" value={remarks} onChange={setRemarks} placeholder="Optional" />
             <div className="form-note"><strong>Materials used</strong><span> Each line consumes this staff member&apos;s custody for the selected FN, then the job report is saved.</span></div>
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-[#EAEAE3] bg-[#FBFAF7] px-5 py-3.5 sm:px-6">
+          <div className="dialog-actions">
             <button type="button" onClick={onClose} className="button-quiet" disabled={saving}>Cancel</button>
             <button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving…" : "Save job report"}</button>
           </div>

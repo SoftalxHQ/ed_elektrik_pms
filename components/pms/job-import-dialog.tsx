@@ -161,9 +161,9 @@ export function JobImportDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101513]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="job-import-title" className="dialog-panel flex max-h-[calc(100dvh-24px)] w-full max-w-[860px] flex-col">
-        <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="job-import-title" className="dialog-panel w-full max-w-[860px]">
+        <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">JOBS</p>
             <h2 id="job-import-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Import jobs</h2>
@@ -171,7 +171,7 @@ export function JobImportDialog({
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="dialog-body flex flex-col gap-4 px-5 py-5 sm:px-6">
           {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -222,7 +222,7 @@ export function JobImportDialog({
             </>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-[#EAEAE3] px-5 py-4 sm:px-6">
+        <div className="dialog-actions">
           <button type="button" className="button-secondary" onClick={onClose}>Cancel</button>
           <button type="button" className="button-primary" disabled={!readyRows.length || isImporting} onClick={() => void importReady()}>{isImporting ? "Importing…" : `Import ${readyRows.length} job${readyRows.length === 1 ? "" : "s"}`}</button>
         </div>
