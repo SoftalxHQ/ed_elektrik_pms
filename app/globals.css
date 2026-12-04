@@ -82,13 +82,13 @@
 }
 
 * { box-sizing: border-box; }
-html { max-width: 100%; min-height: 100%; overflow-x: clip; background: var(--background); }
-body { max-width: 100%; min-height: 100vh; margin: 0; overflow-x: clip; background: var(--background); color: var(--foreground); font-family: "Manrope", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
+html { max-width: 100%; min-height: 100%; overflow-x: hidden; overscroll-behavior-x: none; background: var(--background); }
+body { max-width: 100%; min-height: 100vh; margin: 0; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; background: var(--background); color: var(--foreground); font-family: "Manrope", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #F36B38; outline-offset: 2px; }
 
-.pms-app { max-width: 100%; min-height: 100vh; overflow-x: clip; }
+.pms-app { max-width: 100%; min-height: 100vh; overflow-x: hidden; overscroll-behavior-x: none; }
 .sidebar-shell { position: fixed; inset: 0 auto 0 0; z-index: 45; display: flex; width: 252px; flex-direction: column; background: #171C1B; color: #fff; transition: width 180ms ease, transform 180ms ease; }
 .sidebar-shell.sidebar-collapsed { width: 74px; }
 .sidebar-brand-copy, .sidebar-section-label, .sidebar-link-label, .sidebar-count, .sidebar-status, .sidebar-profile-copy, .sidebar-collapse span { transition: opacity 120ms ease; }
@@ -111,7 +111,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .sidebar-count { margin-left: auto; display: inline-flex; min-width: 19px; height: 19px; align-items: center; justify-content: center; padding: 0 5px; border-radius: 10px; background: rgb(255 255 255 / 8%); color: #D9DBD8; font-size: 10px; font-weight: 600; line-height: 1; text-align: center; }
 .icon-button-sidebar { display: inline-flex; size: 30px; align-items: center; justify-content: center; border: 0; background: transparent; color: rgb(255 255 255 / 65%); }
 
-.app-main { min-width: 0; max-width: 100%; min-height: 100vh; margin-left: 252px; overflow-x: clip; transition: margin-left 180ms ease; }
+.app-main { min-width: 0; max-width: 100%; min-height: 100vh; margin-left: 252px; overflow-x: hidden; overscroll-behavior-x: none; transition: margin-left 180ms ease; }
 .app-main-collapsed { margin-left: 74px; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; height: 65px; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid #E5E5DF; background: rgb(255 255 255 / 94%); padding: 0 30px; backdrop-filter: blur(12px); }
 .topbar-actions { display: flex; min-width: 0; align-items: center; gap: 15px; }
@@ -130,9 +130,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .staff-row-menu { position: fixed; z-index: 70; width: 180px; overflow: hidden; border: 1px solid #E5E5DF; border-radius: 7px; background: #fff; box-shadow: 0 16px 44px rgb(23 28 27 / 16%); padding: 4px; }
 .staff-row-menu-item { display: block; width: 100%; border: 0; border-radius: 5px; background: transparent; padding: 8px 10px; text-align: left; color: #454D47; font-size: 12px; font-weight: 500; }
 .staff-row-menu-item:hover { background: #F7F6F1; }
-.page-content { display: flex; min-width: 0; min-height: calc(100vh - 65px); flex-direction: column; gap: 24px; padding: 27px 30px 15px; }
+.page-content { display: flex; min-width: 0; max-width: 100%; min-height: calc(100vh - 65px); flex-direction: column; gap: 24px; overflow-x: hidden; padding: 27px 30px 15px; }
 .page-content > :first-child { min-width: 0; flex: 1; }
-.page-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #E8E7E0; padding-top: 13px; color: #8D938E; font-size: 9px; letter-spacing: .03em; }
+.page-footer { display: flex; min-width: 0; max-width: 100%; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #E8E7E0; padding-top: 13px; color: #8D938E; font-size: 9px; letter-spacing: .03em; }
+.page-footer span { min-width: 0; overflow-wrap: anywhere; }
 .page-footer span:first-child { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .section-kicker { color: #A45D42; font-size: 9px; font-weight: 700; letter-spacing: .15em; }
 .surface-card { max-width: 100%; overflow: hidden; border: 1px solid #E5E5DF; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgb(23 28 27 / 2%); }
@@ -165,7 +166,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .status-select { max-width: 137px; border: 1px solid #E6E6E0; border-radius: 4px; background: #fff; padding: 5px 21px 5px 7px; color: #5F6761; font-size: 10px; }
 .status-select[data-status="Completed"], .status-select[data-status="Active"] { border-color: #D5E7DA; background: #EFF7F0; color: #4E795A; }
 .status-select[data-status="In Progress"], .status-select[data-status="Assigned"], .status-select[data-status="Pending activation"] { border-color: #F0DFC9; background: #FCF5EA; color: #9A6A35; }
-.filter-select { height: 34px; border: 1px solid #E7E7E0; border-radius: 4px; background: #fff; padding: 0 27px 0 9px; color: #565E58; font-size: 10px; }
+.filter-select { max-width: 100%; min-width: 0; height: 34px; border: 1px solid #E7E7E0; border-radius: 4px; background: #fff; padding: 0 27px 0 9px; color: #565E58; font-size: 10px; }
 .button-primary, .button-secondary, .button-quiet { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 7px; border-radius: 4px; padding: 0 12px; font-size: 11px; font-weight: 600; transition: background 120ms ease, border-color 120ms ease, transform 120ms ease; white-space: nowrap; }
 .button-primary { border: 1px solid #E56130; background: #F36B38; color: #fff; box-shadow: 0 1px 2px rgb(103 48 27 / 12%); }
 .button-primary:hover { background: #E75F2D; }
