@@ -620,6 +620,16 @@ export function PmsApp() {
     }
   }
 
+  async function recordLoanRepayment(input: { staffId: string; amountKobo: number; paymentSource: string }) {
+    try {
+      await api("/loans/repayments", { method: "POST", body: JSON.stringify(input) })
+      await reload()
+      success("Loan repayment recorded")
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
   async function cancelQuery(id: string, note?: string) {
     try {
       await api(`/queries/${id}/cancel`, { method: "POST", body: JSON.stringify({ note }) })
@@ -790,6 +800,7 @@ export function PmsApp() {
               currentStaffId={user.id}
               canCreate={can(user, "loans.create")}
               onRecord={recordStaffLoan}
+              onRepay={recordLoanRepayment}
             />
           ) : activePage === "queries" ? (
             <QueriesWorkspace

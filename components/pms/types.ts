@@ -128,7 +128,7 @@ export interface StockMovement {
   notes?: string
 }
 
-export type StaffLoanSource = "Admin" | "Query"
+export type StaffLoanSource = "Admin" | "Query" | "Repayment"
 
 export interface StaffLoan {
   id: string

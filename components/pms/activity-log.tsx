@@ -63,6 +63,7 @@ const typeLabels: Record<string, string> = {
   "queries.cancelled": "Query cancelled",
   "queries.responded": "Query responded",
   "loans.recorded": "Loan recorded",
+  "loans.repaid": "Loan repaid",
   "settings.updated": "Settings",
 }
 

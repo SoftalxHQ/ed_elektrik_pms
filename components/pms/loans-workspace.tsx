@@ -31,32 +31,54 @@ export function LoansWorkspace({
   currentStaffId,
   canCreate,
   onRecord,
+  onRepay,
 }: {
   loans: StaffLoan[]
   staff: StaffRecord[]
   currentStaffId: string
   canCreate: boolean
   onRecord: (input: { staffId: string; reason: string; amountKobo: number }) => Promise<void>
+  onRepay: (input: { staffId: string; amountKobo: number; paymentSource: string }) => Promise<void>
 }) {
   const company = useCompanySettings()
   const [recordOpen, setRecordOpen] = useState(false)
+  const [repayOpen, setRepayOpen] = useState(false)
   const [staffId, setStaffId] = useState("")
+  const [repayStaffId, setRepayStaffId] = useState("")
   const [reason, setReason] = useState("")
   const [amount, setAmount] = useState("")
+  const [repayAmount, setRepayAmount] = useState("")
+  const [paymentSource, setPaymentSource] = useState("")
   const [staffFilter, setStaffFilter] = useState("all")
   const [error, setError] = useState("")
+  const [repayError, setRepayError] = useState("")
   const [saving, setSaving] = useState(false)
+  const [repaySaving, setRepaySaving] = useState(false)
   const issuableStaff = useMemo(
     () => staff.filter((member) => member.id !== currentStaffId && member.status === "Active"),
     [currentStaffId, staff],
+  )
+  const outstandingByStaff = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const loan of loans) {
+      totals.set(loan.staffId, (totals.get(loan.staffId) ?? 0) + loan.remainingKobo)
+    }
+    return totals
+  }, [loans])
+  const repayableStaff = useMemo(
+    () => issuableStaff.filter((member) => (outstandingByStaff.get(member.id) ?? 0) > 0),
+    [issuableStaff, outstandingByStaff],
   )
   const filtered = useMemo(
     () => (staffFilter === "all" ? loans : loans.filter((loan) => loan.staffId === staffFilter)),
     [loans, staffFilter],
   )
   const outstandingKobo = filtered.reduce((sum, loan) => sum + loan.remainingKobo, 0)
+  const selectedOutstanding = repayStaffId ? outstandingByStaff.get(repayStaffId) ?? 0 : 0
   const parsedAmount = Number(amount)
   const amountPreview = amount.trim() && Number.isFinite(parsedAmount) ? formatMoney(parsedAmount, company.currency) : null
+  const parsedRepay = Number(repayAmount)
+  const repayPreview = repayAmount.trim() && Number.isFinite(parsedRepay) ? formatMoney(parsedRepay, company.currency) : null
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -84,18 +106,47 @@ export function LoansWorkspace({
     }
   }
 
+  async function submitRepay(event: React.FormEvent) {
+    event.preventDefault()
+    const amountKobo = Math.round(Number(repayAmount) * 100)
+    if (!Number.isFinite(amountKobo) || amountKobo <= 0) {
+      setRepayError("Repayment amount must be greater than zero.")
+      return
+    }
+    if (amountKobo > selectedOutstanding) {
+      setRepayError("Repayment cannot exceed the outstanding loan.")
+      return
+    }
+    setRepaySaving(true)
+    setRepayError("")
+    try {
+      await onRepay({ staffId: repayStaffId, amountKobo, paymentSource: paymentSource.trim() })
+      setRepayOpen(false)
+      setRepayStaffId("")
+      setRepayAmount("")
+      setPaymentSource("")
+    } catch (cause) {
+      setRepayError(cause instanceof Error ? cause.message : "Could not record this repayment.")
+    } finally {
+      setRepaySaving(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">STAFF LOANS</p>
           <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B]">Loans</h2>
-          <p className="mt-1.5 text-sm text-[#737A75]">Record admin loans and recover approved query loans from payouts.</p>
+          <p className="mt-1.5 text-sm text-[#737A75]">Record admin loans, take repayments, and recover the rest from payouts.</p>
         </div>
         {canCreate ? (
-          <button type="button" className="button-primary self-start" onClick={() => setRecordOpen(true)}>
-            <Plus size={14} /> Record loan
-          </button>
+          <div className="flex flex-wrap gap-2 self-start">
+            <button type="button" className="button-secondary" onClick={() => setRepayOpen(true)}>Record repayment</button>
+            <button type="button" className="button-primary" onClick={() => setRecordOpen(true)}>
+              <Plus size={14} /> Record loan
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -201,6 +252,40 @@ export function LoansWorkspace({
               <div className="mt-2 flex justify-end gap-2">
                 <button type="button" className="button-secondary" onClick={() => setRecordOpen(false)}>Cancel</button>
                 <button type="submit" className="button-primary" disabled={saving}>{saving ? "Recording…" : "Record loan"}</button>
+              </div>
+            </form>
+          </section>
+        </div>,
+        document.body,
+      ) : null}
+
+      {repayOpen && canCreate && typeof document !== "undefined" ? createPortal(
+        <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) setRepayOpen(false) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="repay-loan-title" className="dialog-panel w-full max-w-[480px]">
+            <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4">
+              <div>
+                <p className="section-kicker">RECORD REPAYMENT</p>
+                <h2 id="repay-loan-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Loan repayment</h2>
+              </div>
+              <button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setRepayOpen(false)}><X size={17} /></button>
+            </div>
+            <form onSubmit={submitRepay} className="dialog-body flex flex-col gap-3 px-5 py-4">
+              {repayError ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{repayError}</p> : null}
+              <StaffSelect id="repay-staff" label="Staff" value={repayStaffId} onChange={setRepayStaffId} staff={repayableStaff} required />
+              {repayableStaff.length === 0 ? <p className="text-[11px] text-[#838A85]">No staff currently have an outstanding loan.</p> : null}
+              {repayStaffId ? <p className="text-[11px] text-[#737A75]">Outstanding {formatMoney(selectedOutstanding / 100, company.currency)}</p> : null}
+              <label className="field-label">
+                <span className="field-label-copy"><span>Amount ({company.currency})</span><span className="field-required" aria-hidden="true">*</span></span>
+                <input className="field-input" type="number" min="0.01" step="0.01" value={repayAmount} onChange={(event) => setRepayAmount(event.target.value)} required />
+                {repayPreview ? <span className="mt-1 text-[11px] text-[#838A85]">{repayPreview}</span> : null}
+              </label>
+              <label className="field-label">
+                <span className="field-label-copy"><span>Payment source</span><span className="field-required" aria-hidden="true">*</span></span>
+                <textarea className="field-input min-h-16 resize-y py-2" rows={2} value={paymentSource} onChange={(event) => setPaymentSource(event.target.value)} required placeholder="e.g. Payment via transfer to company account" />
+              </label>
+              <div className="mt-2 flex justify-end gap-2">
+                <button type="button" className="button-secondary" onClick={() => setRepayOpen(false)}>Cancel</button>
+                <button type="submit" className="button-primary" disabled={repaySaving}>{repaySaving ? "Recording…" : "Record repayment"}</button>
               </div>
             </form>
           </section>
