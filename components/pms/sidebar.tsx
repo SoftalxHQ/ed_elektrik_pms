@@ -235,7 +235,7 @@ export function Sidebar({
 
         <div className="border-t border-white/10 p-3">   
           <div className="flex items-center gap-2.5 rounded-md px-2 py-2">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F36B38] text-[11px] font-semibold text-white">{profileInitials}</div>
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-white">{profileInitials}</div>
             <div className="sidebar-profile-copy min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-white">{profileName}</p>
               <p className="mt-0.5 text-[10px] text-white/45">{profileRole}</p>

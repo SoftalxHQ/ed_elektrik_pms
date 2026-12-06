@@ -26,6 +26,9 @@ export function CompanySettingsCard({
   const [units, setUnits] = useState(settings.units)
   const [categories, setCategories] = useState(settings.categories)
   const [queryResponseHours, setQueryResponseHours] = useState(String(settings.queryResponseHours))
+  const [primaryColor, setPrimaryColor] = useState(settings.primaryColor)
+  const [inkColor, setInkColor] = useState(settings.inkColor)
+  const [canvasColor, setCanvasColor] = useState(settings.canvasColor)
 
   useEffect(() => {
     if (!open) return
@@ -34,6 +37,9 @@ export function CompanySettingsCard({
     setUnits(settings.units)
     setCategories(settings.categories)
     setQueryResponseHours(String(settings.queryResponseHours))
+    setPrimaryColor(settings.primaryColor)
+    setInkColor(settings.inkColor)
+    setCanvasColor(settings.canvasColor)
     setError("")
   }, [open, settings])
 
@@ -67,6 +73,10 @@ export function CompanySettingsCard({
       setError("Query response time must be a whole number of hours between 1 and 168.")
       return
     }
+    if (![primaryColor, inkColor, canvasColor].every((value) => /^#[0-9A-Fa-f]{6}$/.test(value))) {
+      setError("Theme colours must be 6-digit hex values such as #F36B38.")
+      return
+    }
     setSaving(true)
     setError("")
     try {
@@ -78,6 +88,9 @@ export function CompanySettingsCard({
           units: nextUnits,
           categories: nextCategories,
           queryResponseHours: hours,
+          primaryColor,
+          inkColor,
+          canvasColor,
         }),
       })
       onSaved(saved)
@@ -95,6 +108,7 @@ export function CompanySettingsCard({
     [ "Installation", "Job reference format", "FN configuration and job categories" ],
     [ "Materials", `${settings.units.length} units · ${settings.categories.length} categories`, "Catalogue and stock preferences" ],
     [ "Queries", `${settings.queryResponseHours} hour${settings.queryResponseHours === 1 ? "" : "s"} to respond`, "Staff query response window" ],
+    [ "Theme", `${settings.primaryColor} · ${settings.inkColor} · ${settings.canvasColor}`, "Primary, ink and canvas colours" ],
     [ "Access", "Roles and permissions", "Grant Edit company settings on a staff profile" ],
   ] as const
 
@@ -128,7 +142,7 @@ export function CompanySettingsCard({
             <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
               <div>
                 <p className="section-kicker">WORKSPACE</p>
-                <h2 id="company-settings-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Edit company settings</h2>
+                <h2 id="company-settings-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">Edit company settings</h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
             </div>
@@ -150,6 +164,37 @@ export function CompanySettingsCard({
                   <input id="query-response-hours" className="field-input" type="number" min={1} max={168} step={1} value={queryResponseHours} onChange={(event) => setQueryResponseHours(event.target.value)} required />
                   <span className="mt-1 text-[10px] text-[#838A85]">Staff must respond before this window closes, or the query is approved automatically. 1–168 hours.</span>
                 </label>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-medium text-[#5D655F]">Theme colours</p>
+                    <button
+                      type="button"
+                      className="text-[10px] font-medium text-primary"
+                      onClick={() => {
+                        setPrimaryColor(defaultCompanySettings.primaryColor)
+                        setInkColor(defaultCompanySettings.inkColor)
+                        setCanvasColor(defaultCompanySettings.canvasColor)
+                      }}
+                    >
+                      Reset to defaults
+                    </button>
+                  </div>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <ColorField label="Primary" value={primaryColor} onChange={setPrimaryColor} />
+                    <ColorField label="Ink" value={inkColor} onChange={setInkColor} />
+                    <ColorField label="Canvas" value={canvasColor} onChange={setCanvasColor} />
+                  </div>
+                  <div
+                    className="mt-3 flex items-center gap-3 rounded-md border border-[#E5E5DF] px-3 py-2.5"
+                    style={{ background: canvasColor, ["--primary" as string]: primaryColor }}
+                  >
+                    <span aria-hidden="true" className="brand-mark">
+                      <span /><span /><span /><span />
+                    </span>
+                    <button type="button" className="button-primary !min-h-8 pointer-events-none">Primary</button>
+                    <span className="ml-auto size-7 rounded border border-[#E5E5DF]" style={{ background: inkColor }} />
+                  </div>
+                </div>
                 <EditableList label="Material units" values={units} onChange={setUnits} placeholder="Add a unit" fallback={defaultCompanySettings.units} />
                 <EditableList label="Material categories" values={categories} onChange={setCategories} placeholder="Add a category" fallback={defaultCompanySettings.categories} />
               </div>
@@ -223,6 +268,38 @@ function EditableList({
         <button type="button" className="button-secondary !min-h-10" onClick={add}><Plus size={14} />Add</button>
       </div>
     </div>
+  )
+}
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className="field-label">
+      <span className="field-label-copy"><span>{label}</span></span>
+      <span className="flex items-center gap-2">
+        <input
+          type="color"
+          value={/^#[0-9A-Fa-f]{6}$/.test(value) ? value : "#000000"}
+          onChange={(event) => onChange(event.target.value.toUpperCase())}
+          className="h-10 w-10 shrink-0 cursor-pointer rounded border border-[#E5E5DF] bg-white p-0.5"
+          aria-label={`${label} colour`}
+        />
+        <input
+          className="field-input font-mono uppercase"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          maxLength={7}
+          spellCheck={false}
+        />
+      </span>
+    </label>
   )
 }
 

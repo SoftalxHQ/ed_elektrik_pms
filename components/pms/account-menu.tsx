@@ -76,7 +76,7 @@ export function AccountMenu({
             <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4">
               <div>
                 <p className="section-kicker">ACCOUNT</p>
-                <h2 id="sign-out-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Sign out?</h2>
+                <h2 id="sign-out-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">Sign out?</h2>
                 <p className="mt-1 text-[11px] text-[#838A85]">Are you sure you want to sign out of this workspace?</p>
               </div>
               <button type="button" onClick={() => setConfirmSignOut(false)} className="icon-button" aria-label="Cancel sign out"><X size={17} /></button>

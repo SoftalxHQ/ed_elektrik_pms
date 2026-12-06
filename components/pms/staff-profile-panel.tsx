@@ -48,7 +48,7 @@ export function StaffProfileDialog({
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STAFF PROFILE</p>
-            <h2 id="staff-profile-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{member.name}</h2>
+            <h2 id="staff-profile-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">{member.name}</h2>
             <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.department} · {member.role}</p>
           </div>
           <div className="flex items-center gap-2">

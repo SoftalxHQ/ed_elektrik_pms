@@ -56,7 +56,7 @@ function ResetPasswordForm() {
   return (
     <ResetPasswordFrame>
       <p className="section-kicker">RESET PASSWORD</p>
-      <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-[#171C1B]">Choose a new password</h2>
+      <h2 className="mt-2 text-[32px] font-semibold tracking-[-0.055em] text-foreground">Choose a new password</h2>
       <p className="mt-2 text-sm leading-relaxed text-[#737A75]">Use at least 6 characters. You will sign in with this password afterwards.</p>
       <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
         {feedback ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-[10px] leading-relaxed text-[#A44323]">{feedback}</p> : null}
@@ -65,7 +65,7 @@ function ResetPasswordForm() {
           <span className="relative flex items-center">
             <LockKeyhole size={15} aria-hidden="true" className="pointer-events-none absolute left-3 text-[#8A908C]" />
             <input id="reset-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={6} placeholder="At least 6 characters" className="field-input !min-h-11 !rounded-md !px-10 !text-[12px]" />
-            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 inline-flex size-8 items-center justify-center rounded text-[#858C87] transition hover:bg-[#F5F3ED] hover:text-[#343B37] focus-visible:outline-2 focus-visible:outline-[#F36B38]">
+            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 inline-flex size-8 items-center justify-center rounded text-[#858C87] transition hover:bg-background hover:text-[#343B37] focus-visible:outline-2 focus-visible:outline-primary">
               {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </span>

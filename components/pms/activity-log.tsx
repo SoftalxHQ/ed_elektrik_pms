@@ -130,7 +130,7 @@ export function ActivityLog({ events, companyName }: { events: ActivityEvent[]; 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">ACTIVITY LOG</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Activity log</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">Activity log</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">A full record of who did what, to whom, and when.</p>
         </div>
         <button type="button" className="button-secondary self-start sm:self-auto" disabled={!visible.length} onClick={() => { void exportActivityXlsx(visible, companyName) }}>
@@ -165,7 +165,7 @@ export function ActivityLog({ events, companyName }: { events: ActivityEvent[]; 
                     const recordedAt = new Date(entry.createdAt)
                     return (
                       <article key={entry.id} className="px-5 py-4 sm:px-6">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F36B38]">{typeLabels[entry.type] ?? entry.type}</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">{typeLabels[entry.type] ?? entry.type}</p>
                         <h4 className="mt-1.5 text-sm font-semibold text-[#252C28]">{entry.title}</h4>
                         {entry.detail ? <p className="mt-1.5 text-[12px] leading-relaxed text-[#4A514D]">{entry.detail}</p> : null}
                         <p className="mt-2 text-[11px] text-[#737A75]">

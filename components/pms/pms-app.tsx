@@ -28,6 +28,7 @@ import { useToast } from "./app-toast"
 import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
 import { clearToken, getToken, type AuthUser } from "@/lib/auth"
+import { applyCompanyTheme } from "@/lib/company-theme"
 import { defaultCompanySettings, normalizeCompanySettings, type CompanySettings } from "@/lib/company-settings"
 import { CompanySettingsProvider } from "./company-settings-context"
 import { newId } from "@/lib/utils"
@@ -187,6 +188,10 @@ export function PmsApp() {
   useEffect(() => {
     document.title = `${companySettings.name} PMS | Project Operations`
   }, [companySettings.name])
+
+  useEffect(() => {
+    applyCompanyTheme(companySettings)
+  }, [companySettings])
 
   useEffect(() => {
     if (!getToken()) {

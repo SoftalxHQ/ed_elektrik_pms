@@ -80,7 +80,7 @@ export function QueriesWorkspace({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">WORKFORCE</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Staff queries</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">Staff queries</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">Issue a query, collect a response within {company.queryResponseHours === 1 ? "1 hour" : `${company.queryResponseHours} hours`}, then approve or cancel. Approved queries count on the staff record.</p>
         </div>
         {canIssue && (

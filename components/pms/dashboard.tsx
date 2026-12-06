@@ -55,7 +55,7 @@ function MetricCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-[#737A75]">{label}</p>
-          <p className="mt-3 text-[27px] font-semibold leading-none tracking-[-0.055em] text-[#171C1B]">{value}</p>
+          <p className="mt-3 text-[27px] font-semibold leading-none tracking-[-0.055em] text-foreground">{value}</p>
         </div>
         <span className={`metric-icon metric-icon-${tone}`}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></span>
       </div>
@@ -99,7 +99,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">{company.name.toUpperCase()} · OPERATIONS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Operations overview</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">Operations overview</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">A clear view of your installation operations.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -133,7 +133,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
               <div className="flex flex-col gap-2">
                 {activityJobs.slice(0, 4).map((job) => (
                   <div key={job.id} className="flex items-center gap-3 rounded-md border border-[#F0F0EB] p-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><BriefcaseBusiness size={16} /></span>
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><BriefcaseBusiness size={16} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-[#252C28]">{job.customer}</p>
                       <p className="mt-1 truncate text-[11px] text-[#858C87]">{job.fn} · {job.type}</p>
@@ -193,7 +193,7 @@ export function Dashboard({ jobs, usageCount, amountPaidToStaff, totalStaff, act
       <section className="grid gap-4 2xl:grid-cols-2">
         <div className="surface-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><div><h3 className="text-sm font-semibold text-[#202623]">Recent material issuance</h3><p className="mt-1 text-[11px] text-[#838A85]">Latest transfers from warehouse to staff custody</p></div><button type="button" className="link-button" onClick={() => onOpenPage("issuance")}>All issuance <ArrowUpRight size={14} /></button></div>
-          {recentIssuance.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-5 sm:px-6">{recentIssuance.slice(0, 5).map((movement) => <div key={movement.id} className="flex items-center gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#F7F1EB] text-[#C65A32]"><Package size={15} /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#303733]">{movement.staffName} · {movement.materialName}</p><p className="mt-1 text-[10px] text-[#858C87]">{movement.relatedReference || movement.reference}{movement.fn ? ` · ${movement.fn}` : ""}</p></div><span className="shrink-0 text-xs font-semibold text-[#343B37]">{movement.quantity} {movement.unit}</span></div>)}</div> : <p className="px-5 py-8 text-center text-xs text-[#858C87]">No materials have been issued yet.</p>}
+          {recentIssuance.length ? <div className="flex flex-col divide-y divide-[#F0F0EB] px-5 sm:px-6">{recentIssuance.slice(0, 5).map((movement) => <div key={movement.id} className="flex items-center gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><Package size={15} /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#303733]">{movement.staffName} · {movement.materialName}</p><p className="mt-1 text-[10px] text-[#858C87]">{movement.relatedReference || movement.reference}{movement.fn ? ` · ${movement.fn}` : ""}</p></div><span className="shrink-0 text-xs font-semibold text-[#343B37]">{movement.quantity} {movement.unit}</span></div>)}</div> : <p className="px-5 py-8 text-center text-xs text-[#858C87]">No materials have been issued yet.</p>}
         </div>
         <div className="surface-card overflow-hidden">
           <div className="border-b border-[#EDEDE7] px-5 py-4 sm:px-6"><h3 className="text-sm font-semibold text-[#202623]">Material accountability</h3><p className="mt-1 text-[11px] text-[#838A85]">Totals are line counts, not mixed measurement units</p></div>
@@ -212,7 +212,7 @@ function MiniMetric({ label, value, onClick }: { label: string; value: number; o
 function SnapshotRow({ icon: Icon, label, value, note, onClick }: { icon: typeof CircleDollarSign; label: string; value: string; note: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-3 border-b border-[#F0F0EB] py-3.5 text-left last:border-0">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#F7F6F1] text-[#69716B]"><Icon size={15} strokeWidth={1.8} /></span>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><Icon size={15} strokeWidth={1.8} /></span>
       <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-[#3B423E]">{label}</span><span className="mt-1 block text-[10px] text-[#8A908C]">{note}</span></span>
       <span className="text-sm font-semibold tracking-[-0.02em] text-[#252C28]">{value}</span>
     </button>

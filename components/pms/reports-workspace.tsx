@@ -61,11 +61,10 @@ const RANGES: { id: Range; label: string }[] = [
   { id: "all", label: "All time" },
 ]
 
-const ORANGE = "#F36B38"
 const GREEN = "#3F7550"
 const INK = "#303733"
 const MUTED = "#8A908C"
-const STATUS_COLORS = ["#F36B38", "#3F7550", "#C5A46A", "#5B6C8A", "#8A5A00", "#A44323"]
+const STATUS_COLORS = ["#3F7550", "#C5A46A", "#5B6C8A", "#8A5A00", "#A44323"]
 const CLIENT_PAYMENT_COLORS = ["#8A908C", "#C5A46A", "#3F7550"]
 
 function hasSeries(points: { value?: number; issued?: number }[]) {
@@ -74,6 +73,8 @@ function hasSeries(points: { value?: number; issued?: number }[]) {
 
 export function ReportsWorkspace() {
   const company = useCompanySettings()
+  const primary = company.primaryColor
+  const statusColors = [primary, ...STATUS_COLORS]
   const [range, setRange] = useState<Range>("7d")
   const [data, setData] = useState<AnalyticsPayload | null>(null)
   const [error, setError] = useState("")
@@ -112,7 +113,7 @@ export function ReportsWorkspace() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">OPERATIONAL INSIGHTS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Reports & analytics</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">Reports & analytics</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">Live totals and charts from jobs, payments, materials and queries in this workspace.</p>
         </div>
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Date range">
@@ -156,7 +157,7 @@ export function ReportsWorkspace() {
               <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="created" name="Created" stroke={ORANGE} strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="created" name="Created" stroke={primary} strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="completed" name="Completed" stroke={GREEN} strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -169,7 +170,7 @@ export function ReportsWorkspace() {
               <XAxis dataKey="period" tick={{ fill: MUTED, fontSize: 10 }} />
               <YAxis tick={{ fill: MUTED, fontSize: 10 }} />
               <Tooltip formatter={(value) => formatMoney(Number(value) / 100, company.currency)} />
-              <Bar dataKey="value" name="Amount" fill={ORANGE} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="value" name="Amount" fill={primary} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -194,7 +195,7 @@ export function ReportsWorkspace() {
               <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="issued" name="Issued" stroke={ORANGE} strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="issued" name="Issued" stroke={primary} strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="approved" name="Approved" stroke={GREEN} strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -233,7 +234,7 @@ export function ReportsWorkspace() {
             <PieChart>
               <Pie data={data?.jobsByStatus ?? []} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80} paddingAngle={2}>
                 {(data?.jobsByStatus ?? []).map((entry, index) => (
-                  <Cell key={entry.name} fill={STATUS_COLORS[index % STATUS_COLORS.length]} />
+                  <Cell key={entry.name} fill={statusColors[index % statusColors.length]} />
                 ))}
               </Pie>
               <Tooltip />
@@ -249,7 +250,7 @@ export function ReportsWorkspace() {
               <XAxis type="number" allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} />
               <YAxis type="category" dataKey="name" width={120} tick={{ fill: INK, fontSize: 10 }} />
               <Tooltip />
-              <Bar dataKey="value" name="Jobs" fill={ORANGE} radius={[0, 3, 3, 0]} />
+              <Bar dataKey="value" name="Jobs" fill={primary} radius={[0, 3, 3, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -262,7 +263,7 @@ function Summary({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-[#EDEDE7] bg-white px-4 py-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#838A85]">{label}</p>
-      <p className="mt-1.5 text-lg font-semibold tracking-[-0.03em] text-[#171C1B]">{value}</p>
+      <p className="mt-1.5 text-lg font-semibold tracking-[-0.03em] text-foreground">{value}</p>
     </div>
   )
 }

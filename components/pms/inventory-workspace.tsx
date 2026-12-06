@@ -254,7 +254,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">{metadata.eyebrow}</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{metadata.title}</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">{metadata.title}</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">{metadata.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -393,7 +393,7 @@ export function InventoryWorkspace(props: InventoryWorkspaceProps) {
       {viewingBatch && <BatchDetailDialog batch={viewingBatch} staff={staff} onClose={() => setViewingBatch(null)} />}
       {viewingCustody && <StaffCustodyDialog member={viewingCustody} materials={materials} movements={movements} onClose={() => setViewingCustody(null)} />}
 
-      {dialog && <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="shrink-0 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex min-h-0 flex-1 flex-col"><div className="dialog-body form-fields px-5 py-5 sm:px-6">{error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
+      {dialog && <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog() }}><section role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="dialog-panel w-full max-w-[620px]"><div className="shrink-0 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><p className="section-kicker">STOCK LEDGER</p><h2 id="inventory-dialog-title" className="mt-1 text-lg font-semibold text-foreground">{dialogTitle(dialog)}</h2></div><form onSubmit={submitDialog} className="flex min-h-0 flex-1 flex-col"><div className="dialog-body form-fields px-5 py-5 sm:px-6">{error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}
         {dialog === "transfer" && <div className="form-grid"><StaffSelect label="From staff member" value={staffId} onChange={setStaffId} staff={activeStaff} emptyLabel="Select staff" required /><StaffSelect label="To staff member" value={toStaffId} onChange={setToStaffId} staff={activeStaff.filter((member) => member.id !== staffId)} emptyLabel="Select staff" required /></div>}
         {dialog !== "receive" && dialog !== "transfer" && <div className="form-grid"><StaffSelect label="Staff member" value={staffId} onChange={setStaffId} staff={activeStaff} emptyLabel="Select staff" required /><JobSelect label="Related installation FN" value={fn} onChange={setFn} jobs={jobs} allowEmpty emptyLabel="No related installation" /></div>}
         {dialog === "damage" ? <><MaterialSelect label="Material" value={rows[0]?.materialId ?? ""} onChange={(value) => updateRow(0, "materialId", value)} materials={materials.filter((material) => material.active).map((material) => ({ ...material, hint: `custody ${formatQuantity(getLocationBalance(movements, material.id, staffLocation(staffId)), material.unit)}` }))} emptyLabel="Select a material" required /><div className="form-grid"><Field label="Quantity reported" type="number" min="0.001" step="any" value={quantity} onChange={setQuantity} required /><Select label="Damage category" value={category} onChange={setCategory} options={[["Accidental damage during installation", "Accidental damage during installation"], ["Defective", "Material defective before installation"], ["Transportation", "Damaged during transportation"], ["Handling", "Material damaged during handling"], ["Other", "Other"]]} /></div><TextArea label="Explanation" value={explanation} onChange={setExplanation} required /><div className="form-note"><strong>Pending approval</strong><span> Submitting a report does not change warehouse stock or staff custody. Only an approved quantity is accounted for.</span></div></> : <>
@@ -513,7 +513,7 @@ function BatchDetailDialog({ batch, staff, onClose }: { batch: MovementBatch; st
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STOCK LEDGER</p>
-            <h2 id="issuance-batch-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{batch.type}</h2>
+            <h2 id="issuance-batch-title" className="mt-1 text-lg font-semibold text-foreground">{batch.type}</h2>
             <p className="mt-1 text-[11px] text-[#838A85]">{batch.relatedReference || batch.lines[0]?.reference} · {batch.staffName || "Unassigned"}{batch.fn ? ` · ${batch.fn}` : ""}</p>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close issuance details"><X size={17} /></button>
@@ -651,8 +651,8 @@ function WorkspaceTabs({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAEAE3] px-5 sm:px-6">
       <div className="flex gap-1">
-        <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "primary" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => onTabChange("primary")}>{primaryLabel}</button>
-        <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "custody" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => onTabChange("custody")}>Staff custody</button>
+        <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "primary" ? "border-b-2 border-primary text-[#252C28]" : "text-[#737A75]"}`} onClick={() => onTabChange("primary")}>{primaryLabel}</button>
+        <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${tab === "custody" ? "border-b-2 border-primary text-[#252C28]" : "text-[#737A75]"}`} onClick={() => onTabChange("custody")}>Staff custody</button>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2 py-2">{actions}</div> : null}
     </div>
@@ -714,7 +714,7 @@ function StaffCustodyDialog({ member, materials, movements, onClose }: { member:
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">STAFF CUSTODY</p>
-            <h2 id="staff-custody-title" className="mt-1 text-lg font-semibold text-[#171C1B]">{member.name}</h2>
+            <h2 id="staff-custody-title" className="mt-1 text-lg font-semibold text-foreground">{member.name}</h2>
             <p className="mt-1 text-[11px] text-[#838A85]">{member.staffId} · {member.role}</p>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close staff custody details"><X size={17} /></button>
@@ -753,7 +753,7 @@ function PanelTitle({ title, caption }: { title: string; caption: string }) {
 }
 
 function Metric({ label, value, caption }: { label: string; value: string; caption: string }) {
-  return <div className="surface-card p-4 sm:p-5"><p className="text-[11px] font-medium text-[#737A75]">{label}</p><p className="mt-2 text-[24px] font-semibold tracking-tight text-[#171C1B]">{value}</p><p className="mt-1 text-[10px] text-[#858C87]">{caption}</p></div>
+  return <div className="surface-card p-4 sm:p-5"><p className="text-[11px] font-medium text-[#737A75]">{label}</p><p className="mt-2 text-[24px] font-semibold tracking-tight text-foreground">{value}</p><p className="mt-1 text-[10px] text-[#858C87]">{caption}</p></div>
 }
 
 function Empty({ title, description }: { title: string; description: string }) {

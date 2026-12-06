@@ -2,6 +2,9 @@
 
 import { Check, X } from "lucide-react"
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { api } from "@/lib/api"
+import { applyCompanyTheme } from "@/lib/company-theme"
+import { defaultCompanySettings, normalizeCompanySettings, type CompanySettings } from "@/lib/company-settings"
 
 type ToastContextValue = {
   success: (message: string) => void
@@ -87,6 +90,20 @@ export function FormCardError({ message, className = "" }: { message: string; cl
   )
 }
 
+function ThemeApplier() {
+  useEffect(() => {
+    api<CompanySettings>("/settings")
+      .then((settings) => applyCompanyTheme(normalizeCompanySettings(settings)))
+      .catch(() => applyCompanyTheme(defaultCompanySettings))
+  }, [])
+  return null
+}
+
 export function AppProviders({ children }: { children: ReactNode }) {
-  return <ToastProvider>{children}</ToastProvider>
+  return (
+    <ToastProvider>
+      <ThemeApplier />
+      {children}
+    </ToastProvider>
+  )
 }

@@ -9,6 +9,9 @@ export type CompanySettings = {
   units: string[]
   categories: string[]
   queryResponseHours: number
+  primaryColor: string
+  inkColor: string
+  canvasColor: string
 }
 
 export const defaultCompanySettings: CompanySettings = {
@@ -17,7 +20,12 @@ export const defaultCompanySettings: CompanySettings = {
   units: [...measurementUnits],
   categories: ["Drop cable", "Distribution cable", "ONT", "Patch cord", "Accessories", "Cable", "Conduit", "Protection", "General"],
   queryResponseHours: 24,
+  primaryColor: "#F36B38",
+  inkColor: "#171C1B",
+  canvasColor: "#F5F3ED",
 }
+
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/
 
 export function companyNameSlug(name: string) {
   const slug = name
@@ -81,5 +89,14 @@ export function normalizeCompanySettings(value: Partial<CompanySettings> | null 
       value.queryResponseHours > 0
         ? Math.min(168, value.queryResponseHours)
         : defaultCompanySettings.queryResponseHours,
+    primaryColor: HEX_COLOR.test(value?.primaryColor ?? "")
+      ? value!.primaryColor!
+      : defaultCompanySettings.primaryColor,
+    inkColor: HEX_COLOR.test(value?.inkColor ?? "")
+      ? value!.inkColor!
+      : defaultCompanySettings.inkColor,
+    canvasColor: HEX_COLOR.test(value?.canvasColor ?? "")
+      ? value!.canvasColor!
+      : defaultCompanySettings.canvasColor,
   }
 }

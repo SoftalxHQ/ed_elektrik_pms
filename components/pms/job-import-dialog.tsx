@@ -166,7 +166,7 @@ export function JobImportDialog({
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">JOBS</p>
-            <h2 id="job-import-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Import jobs</h2>
+            <h2 id="job-import-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">Import jobs</h2>
             <p className="mt-1 text-[11px] text-[#838A85]">Match FN / FN Number / Customer ID. Installer or project team must match a staff name. Existing FNs are skipped.</p>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>

@@ -80,7 +80,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
       <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <p className="section-kicker">{companyName.toUpperCase()} · OPERATIONS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] break-words text-[#171C1B] sm:text-[31px]">{companyName} jobs</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] break-words text-foreground sm:text-[31px]">{companyName} jobs</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">{canManage ? "Create, assign and track every job by its unique FN." : "View your assigned jobs and report completed field work."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -139,7 +139,7 @@ export function JobsView({ jobs, staff, search, onCreate, onUpdateStatus, canMan
 
       {selectedJob && <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedJobId(null) }}>
         <section role="dialog" aria-modal="true" aria-labelledby="job-detail-title" className="dialog-panel w-full max-w-[760px]">
-          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><div><p className="section-kicker">JOB RECORD</p><h2 id="job-detail-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{selectedJob.fn} · {selectedJob.customer}</h2><p className="mt-1 text-[10px] text-[#838A85]">{selectedJob.staff || "No staff assigned"}</p></div><button type="button" onClick={() => setSelectedJobId(null)} className="icon-button" aria-label="Close job details"><X size={17} /></button></div>
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4 sm:px-6"><div><p className="section-kicker">JOB RECORD</p><h2 id="job-detail-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">{selectedJob.fn} · {selectedJob.customer}</h2><p className="mt-1 text-[10px] text-[#838A85]">{selectedJob.staff || "No staff assigned"}</p></div><button type="button" onClick={() => setSelectedJobId(null)} className="icon-button" aria-label="Close job details"><X size={17} /></button></div>
           <div className="dialog-body px-5 py-5 sm:px-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><DetailValue label="Customer phone" value={selectedJob.phone || "Not provided"} /><DetailValue label="Installation type" value={selectedJob.type || "Not provided"} /><DetailValue label="Location" value={selectedJob.location || "Not provided"} /><DetailValue label="Scheduled date" value={selectedJob.scheduledDate || "Not scheduled"} /><DetailValue label="Job status" value={selectedJob.status} /><DetailValue label="Payment status" value={selectedJob.paymentStatus} />{canManage ? <DetailValue label="Client payment" value={selectedJob.clientPaymentShare === "80%" ? "80% received · 20% pending" : selectedJob.clientPaymentShare === "100%" ? "Complete (100%)" : "Not recorded"} /> : null}</div>
             {!canManage && onCreateReport && selectedJob.status !== "Completed" && <button type="button" className="button-primary mt-4" onClick={() => { setSelectedJobId(null); onCreateReport(selectedJob.fn, "Completed") }}>Report job completion</button>}

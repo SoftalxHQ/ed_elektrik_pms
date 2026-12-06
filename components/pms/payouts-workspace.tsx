@@ -105,7 +105,7 @@ export function PayoutsWorkspace({
     <div className="flex flex-col gap-5">
       <div>
         <p className="section-kicker">PAYMENT TRACKING · {company.currency}</p>
-        <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Pending payouts</h2>
+        <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">Pending payouts</h2>
         <p className="mt-1.5 text-sm text-[#737A75]">Unpaid FNs grouped by assigned staff. Record a full or partial transfer, then the staff member is emailed.</p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -118,7 +118,7 @@ export function PayoutsWorkspace({
           <div className="flex flex-col gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
               <h3 className="text-sm font-semibold text-[#202623]">{group.staffName}</h3>
-              <p className="mt-1 text-[11px] text-[#838A85]">{group.email} · {group.lines.length} FN{group.lines.length === 1 ? "" : "s"} · <strong className="font-semibold text-[#171C1B]">{formatMoney(group.remainingKobo / 100, company.currency)}</strong> remaining{(group.outstandingLoanKobo ?? 0) > 0 ? ` · ${formatMoney((group.outstandingLoanKobo ?? 0) / 100, company.currency)} outstanding loan` : ""}</p>
+              <p className="mt-1 text-[11px] text-[#838A85]">{group.email} · {group.lines.length} FN{group.lines.length === 1 ? "" : "s"} · <strong className="font-semibold text-foreground">{formatMoney(group.remainingKobo / 100, company.currency)}</strong> remaining{(group.outstandingLoanKobo ?? 0) > 0 ? ` · ${formatMoney((group.outstandingLoanKobo ?? 0) / 100, company.currency)} outstanding loan` : ""}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="button-secondary" onClick={() => openPay(group, false)}>Partial payment</button>

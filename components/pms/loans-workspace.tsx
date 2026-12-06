@@ -137,7 +137,7 @@ export function LoansWorkspace({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-kicker">STAFF LOANS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B]">Loans</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground">Loans</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">Record admin loans, take repayments, and recover the rest from payouts.</p>
         </div>
         {canCreate ? (
@@ -153,15 +153,15 @@ export function LoansWorkspace({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="metric-card min-h-0 p-4">
           <p className="text-[10px] font-medium text-[#737A75]">Loan records</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-[#171C1B]">{filtered.length}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{filtered.length}</p>
         </div>
         <div className="metric-card min-h-0 p-4">
           <p className="text-[10px] font-medium text-[#737A75]">Outstanding</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-[#171C1B]">{formatMoney(outstandingKobo / 100, company.currency)}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{formatMoney(outstandingKobo / 100, company.currency)}</p>
         </div>
         <div className="metric-card min-h-0 p-4">
           <p className="text-[10px] font-medium text-[#737A75]">Query-sourced</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-[#171C1B]">{filtered.filter((loan) => loan.source === "Query").length}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{filtered.filter((loan) => loan.source === "Query").length}</p>
         </div>
       </div>
 
@@ -232,7 +232,7 @@ export function LoansWorkspace({
             <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4">
               <div>
                 <p className="section-kicker">RECORD LOAN</p>
-                <h2 id="record-loan-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Staff loan</h2>
+                <h2 id="record-loan-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">Staff loan</h2>
               </div>
               <button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setRecordOpen(false)}><X size={17} /></button>
             </div>
@@ -265,7 +265,7 @@ export function LoansWorkspace({
             <div className="flex items-start justify-between border-b border-[#EAEAE3] px-5 py-4">
               <div>
                 <p className="section-kicker">RECORD REPAYMENT</p>
-                <h2 id="repay-loan-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Loan repayment</h2>
+                <h2 id="repay-loan-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">Loan repayment</h2>
               </div>
               <button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setRepayOpen(false)}><X size={17} /></button>
             </div>

@@ -165,14 +165,14 @@ export function NewJobReportDialog({
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">FIELD REPORTS</p>
-            <h2 id="new-job-report-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{source === "new" ? "New job report" : "Existing job report"}</h2>
+            <h2 id="new-job-report-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">{source === "new" ? "New job report" : "Existing job report"}</h2>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 gap-1 border-b border-[#EAEAE3] px-5 sm:px-6">
-            <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "existing" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("existing"); setError("") }}>Existing job</button>
-            <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "new" ? "border-b-2 border-[#F36B38] text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("new"); setError("") }}>New job</button>
+            <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "existing" ? "border-b-2 border-primary text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("existing"); setError("") }}>Existing job</button>
+            <button type="button" className={`px-3 py-2.5 text-[11px] font-semibold ${source === "new" ? "border-b-2 border-primary text-[#252C28]" : "text-[#737A75]"}`} onClick={() => { setSource("new"); setError("") }}>New job</button>
           </div>
           <div className="dialog-body form-fields px-5 py-5 sm:px-6">
             {error ? <p role="alert" className="rounded-md border border-[#F2C9BC] bg-[#FFF4F0] px-3 py-2.5 text-xs text-[#A44323]">{error}</p> : null}

@@ -17,7 +17,7 @@ export function InstallerJobReports({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="section-kicker">FIELD REPORTS</p>
-          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">Job reports</h2>
+          <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">Job reports</h2>
           <p className="mt-1.5 text-sm text-[#737A75]">Report work on an assigned job, or create a new job and submit the first report.</p>
         </div>
         <div className="flex flex-wrap gap-2">

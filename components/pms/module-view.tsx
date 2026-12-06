@@ -181,7 +181,7 @@ function EmptyPanel({ icon: Icon, title, description, action }: { icon: typeof P
 }
 
 function Heading({ title, kicker, description, action, extra, onCreate }: { title: string; kicker: string; description: string; action?: { label: string; kind: RecordKind }; extra?: ReactNode; onCreate: (kind: RecordKind) => void }) {
-  return <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="section-kicker">{kicker}</p><h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-[#171C1B] sm:text-[31px]">{title}</h2><p className="mt-1.5 text-sm text-[#737A75]">{description}</p></div>{(action || extra) && <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">{extra}{action && <button type="button" onClick={() => onCreate(action.kind)} className="button-primary"><Plus size={16} />{action.label}</button>}</div>}</div>
+  return <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="section-kicker">{kicker}</p><h2 className="mt-2 text-[27px] font-semibold tracking-[-0.055em] text-foreground sm:text-[31px]">{title}</h2><p className="mt-1.5 text-sm text-[#737A75]">{description}</p></div>{(action || extra) && <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">{extra}{action && <button type="button" onClick={() => onCreate(action.kind)} className="button-primary"><Plus size={16} />{action.label}</button>}</div>}</div>
 }
 
 function StaffDirectory({
@@ -494,7 +494,7 @@ function NotificationsInbox({
               return (
                 <div key={entry.id} className={`flex items-start gap-2 py-4 ${read ? "opacity-70" : ""}`}>
                   <button type="button" onClick={() => onMarkNoticeRead?.(entry.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
-                    <span className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${read ? "bg-[#F7F6F1] text-[#69716B]" : "bg-[#F7F1EB] text-[#C65A32]"}`}><Bell size={14} /></span>
+                    <span className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${read ? "bg-[#F7F6F1] text-[#69716B]" : "bg-primary/10 text-primary"}`}><Bell size={14} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium text-[#313834]">{entry.title}</p>
                       <p className="mt-1 text-[11px] text-[#838A85]">{entry.detail}</p>
@@ -518,7 +518,7 @@ function NotificationsInbox({
             <div className="flex items-start justify-between gap-4 border-b border-[#EAEAE3] px-5 py-4">
               <div>
                 <p className="section-kicker">NOTIFICATIONS</p>
-                <h2 id="delete-notice-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">
+                <h2 id="delete-notice-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">
                   {pending.kind === "all" ? "Clear inbox?" : "Delete notification?"}
                 </h2>
                 <p className="mt-1 text-[11px] text-[#838A85]">
@@ -543,6 +543,6 @@ function NotificationsInbox({
 }
 
 function SmallMetric({ label, value }: { label: string; value: number | string }) {
-  return <div className="surface-card p-4 sm:p-5"><p className="text-[11px] font-medium text-[#737A75]">{label}</p><p className="mt-2 text-[25px] font-semibold leading-none tracking-[-0.05em] text-[#171C1B]">{value}</p><p className="mt-2 text-[10px] text-[#8A908C]">Workspace totals</p></div>
+  return <div className="surface-card p-4 sm:p-5"><p className="text-[11px] font-medium text-[#737A75]">{label}</p><p className="mt-2 text-[25px] font-semibold leading-none tracking-[-0.05em] text-foreground">{value}</p><p className="mt-2 text-[10px] text-[#8A908C]">Workspace totals</p></div>
 }
 

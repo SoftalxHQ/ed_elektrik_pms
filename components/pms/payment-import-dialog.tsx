@@ -255,7 +255,7 @@ export function PaymentImportDialog({
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
           <div>
             <p className="section-kicker">PAYMENTS</p>
-            <h2 id="payment-import-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">Import pending payouts</h2>
+            <h2 id="payment-import-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">Import pending payouts</h2>
             <p className="mt-1 text-[11px] text-[#838A85]">Choose 80% or 20% remainder per FN. Staff payouts still use the rate on each profile.</p>
           </div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>

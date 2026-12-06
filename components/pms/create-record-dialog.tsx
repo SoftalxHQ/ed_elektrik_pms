@@ -295,7 +295,7 @@ export function CreateRecordDialog({
     <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="record-dialog-title" className="dialog-panel w-full max-w-[560px]">
         <div className="flex shrink-0 items-start justify-between border-b border-[#EAEAE3] px-5 py-4 sm:px-6">
-          <div><p className="section-kicker">WORKSPACE</p><h2 id="record-dialog-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-[#171C1B]">{titles[kind]}</h2></div>
+          <div><p className="section-kicker">WORKSPACE</p><h2 id="record-dialog-title" className="mt-1 text-lg font-semibold tracking-[-0.035em] text-foreground">{titles[kind]}</h2></div>
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close dialog"><X size={17} /></button>
         </div>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
