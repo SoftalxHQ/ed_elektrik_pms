@@ -23,6 +23,8 @@ export const PERMISSION_KEYS = [
   "queries.view",
   "queries.issue",
   "queries.review",
+  "loans.view",
+  "loans.create",
 ] as const
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number]
@@ -54,6 +56,8 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   "queries.view": "View staff queries",
   "queries.issue": "Issue staff queries",
   "queries.review": "Approve or cancel staff queries",
+  "loans.view": "View staff loans",
+  "loans.create": "Record staff loans",
 }
 
 export const PERMISSION_GROUPS: { label: string; keys: PermissionKey[] }[] = [
@@ -80,7 +84,7 @@ export const PERMISSION_GROUPS: { label: string; keys: PermissionKey[] }[] = [
   },
   {
     label: "Money / data",
-    keys: ["payments.view", "payments.create"],
+    keys: ["payments.view", "payments.create", "loans.view", "loans.create"],
   },
   {
     label: "System",
@@ -109,6 +113,8 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "queries.view",
     "queries.issue",
     "queries.review",
+    "loans.view",
+    "loans.create",
   ],
   Supervisor: [
     "jobs.view",
@@ -136,7 +142,7 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "reports.view",
     "queries.view",
   ],
-  "Finance Staff": ["jobs.view", "payments.view", "payments.create", "reports.view", "queries.view"],
+  "Finance Staff": ["jobs.view", "payments.view", "payments.create", "reports.view", "queries.view", "loans.view", "loans.create"],
   "Installation Staff": [
     "jobs.view",
     "inventory.consume",
@@ -146,6 +152,7 @@ const ROLE_DEFAULTS: Record<string, PermissionKey[]> = {
     "reports.create",
     "payments.view",
     "queries.view",
+    "loans.view",
   ],
 }
 

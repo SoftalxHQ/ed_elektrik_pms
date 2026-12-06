@@ -62,6 +62,7 @@ const typeLabels: Record<string, string> = {
   "queries.approved": "Query approved",
   "queries.cancelled": "Query cancelled",
   "queries.responded": "Query responded",
+  "loans.recorded": "Loan recorded",
   "settings.updated": "Settings",
 }
 
@@ -84,7 +85,8 @@ function matchesFilter(type: string, filter: string) {
       type.startsWith("payment.") ||
       type.startsWith("payouts.") ||
       type === "job.payment_status_changed" ||
-      type === "job.client_payment_changed"
+      type === "job.client_payment_changed" ||
+      type.startsWith("loans.")
     )
   }
   if (filter === "query") return type.startsWith("queries.")

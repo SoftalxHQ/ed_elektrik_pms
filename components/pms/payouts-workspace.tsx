@@ -118,7 +118,7 @@ export function PayoutsWorkspace({
           <div className="flex flex-col gap-3 border-b border-[#EDEDE7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
               <h3 className="text-sm font-semibold text-[#202623]">{group.staffName}</h3>
-              <p className="mt-1 text-[11px] text-[#838A85]">{group.email} · {group.lines.length} FN{group.lines.length === 1 ? "" : "s"} · <strong className="font-semibold text-[#171C1B]">{formatMoney(group.remainingKobo / 100, company.currency)}</strong> remaining{(group.outstandingLoanKobo ?? 0) > 0 ? ` · ${formatMoney((group.outstandingLoanKobo ?? 0) / 100, company.currency)} query loan` : ""}</p>
+              <p className="mt-1 text-[11px] text-[#838A85]">{group.email} · {group.lines.length} FN{group.lines.length === 1 ? "" : "s"} · <strong className="font-semibold text-[#171C1B]">{formatMoney(group.remainingKobo / 100, company.currency)}</strong> remaining{(group.outstandingLoanKobo ?? 0) > 0 ? ` · ${formatMoney((group.outstandingLoanKobo ?? 0) / 100, company.currency)} outstanding loan` : ""}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="button-secondary" onClick={() => openPay(group, false)}>Partial payment</button>

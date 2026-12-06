@@ -17,12 +17,13 @@ import { JobsView } from "./jobs-view"
 import type { JobImportResult } from "./job-import-dialog"
 import { ModuleView } from "./module-view"
 import { PayoutsWorkspace, type PendingPayouts } from "./payouts-workspace"
+import { LoansWorkspace } from "./loans-workspace"
 import { QueriesWorkspace } from "./queries-workspace"
 import { ReportsWorkspace } from "./reports-workspace"
 import type { PaymentImportResult } from "./payment-import-dialog"
 import { InventoryWorkspace } from "./inventory-workspace"
 import { WAREHOUSE_LOCATION, getLocationBalance, getMaterialBalances } from "./inventory-ledger"
-import type { DamageReport, DamageStatus, MaterialRecord, StaffQuery, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
+import type { DamageReport, DamageStatus, MaterialRecord, StaffLoan, StaffQuery, StaffRecord, JobRecord, JobStatus, StaffRole, StockMovement } from "./types"
 import { useToast } from "./app-toast"
 import { api, ApiError, errorMessage, tryGet } from "@/lib/api"
 import { findJobByFn } from "@/lib/job-fn"
@@ -56,6 +57,7 @@ const pageLabels: Record<PageKey, string> = {
   returns: "Material returns",
   damage: "Damage reports",
   queries: "Staff queries",
+  loans: "Loans",
   ledger: "Stock ledger",
   payments: "Payments",
   payouts: "Pending payouts",
@@ -117,6 +119,7 @@ export function PmsApp() {
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [damageReports, setDamageReports] = useState<DamageReport[]>([])
   const [staffQueries, setStaffQueries] = useState<StaffQuery[]>([])
+  const [staffLoans, setStaffLoans] = useState<StaffLoan[]>([])
   const [queryIssueStaffId, setQueryIssueStaffId] = useState("")
   const [payments, setPayments] = useState<SessionRecord[]>([])
   const [pendingPayouts, setPendingPayouts] = useState<PendingPayouts>({ groups: [], pendingCount: 0 })
@@ -143,10 +146,11 @@ export function PmsApp() {
   const visiblePayments = useMemo(() => payments.filter((record) => !isInstallerView || Boolean(activeInstaller && record.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, payments])
   const visibleDamageReports = useMemo(() => damageReports.filter((report) => !isInstallerView || Boolean(activeInstaller && report.staffId === activeInstaller.id)), [activeInstaller, damageReports, isInstallerView])
   const visibleQueries = useMemo(() => staffQueries.filter((query) => !isInstallerView || Boolean(activeInstaller && query.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, staffQueries])
+  const visibleLoans = useMemo(() => staffLoans.filter((loan) => !isInstallerView || Boolean(activeInstaller && loan.staffId === activeInstaller.id)), [activeInstaller, isInstallerView, staffLoans])
   const pendingQueryCount = (isFieldScoped ? staffQueries.filter((query) => query.staffId === user?.id) : staffQueries).filter((query) => query.status === "Awaiting response" || query.status === "Responded").length
   const unreadNoticeCount = notices.filter((notice) => !notice.readAt).length
   const reload = useCallback(async () => {
-    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings, nextPayouts, nextQueries] = await Promise.all([
+    const [nextJobs, nextStaff, nextMaterials, nextMovements, nextDamage, nextPayments, nextReports, nextActivity, nextNotices, nextSettings, nextPayouts, nextQueries, nextLoans] = await Promise.all([
       tryGet<ApiJob[]>("/jobs", []),
       tryGet<ApiStaff[]>("/staff", []),
       tryGet<ApiMaterial[]>("/materials", []),
@@ -159,6 +163,7 @@ export function PmsApp() {
       tryGet<CompanySettings>("/settings", defaultCompanySettings),
       tryGet<PendingPayouts>("/payouts/pending", { groups: [], pendingCount: 0 }),
       tryGet<StaffQuery[]>("/queries", []),
+      tryGet<StaffLoan[]>("/loans", []),
     ])
     const mappedStaff = nextStaff.map((member) => mapStaff(member, nextStaff))
     setJobs(nextJobs)
@@ -173,6 +178,7 @@ export function PmsApp() {
     setCompanySettings(normalizeCompanySettings(nextSettings))
     setPendingPayouts(nextPayouts)
     setStaffQueries(nextQueries)
+    setStaffLoans(nextLoans)
   }, [])
   const refresh = useCallback(() => {
     void reload().catch(() => undefined)
@@ -604,6 +610,16 @@ export function PmsApp() {
     }
   }
 
+  async function recordStaffLoan(input: { staffId: string; reason: string; amountKobo: number }) {
+    try {
+      await api("/loans", { method: "POST", body: JSON.stringify(input) })
+      await reload()
+      success("Loan recorded")
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
   async function cancelQuery(id: string, note?: string) {
     try {
       await api(`/queries/${id}/cancel`, { method: "POST", body: JSON.stringify({ note }) })
@@ -726,6 +742,8 @@ export function PmsApp() {
               onOpenJobs={() => openPage("jobs")}
               onOpenReports={() => openPage("reports")}
               onOpenPayments={() => openPage("payments")}
+              onOpenLoans={can(user, "loans.view") ? () => openPage("loans") : undefined}
+              outstandingLoanKobo={visibleLoans.reduce((sum, loan) => sum + loan.remainingKobo, 0)}
               onCreateReport={openWorkReport}
               onCreateUsage={openConsume}
               onCreateDamage={() => openPage("damage")}
@@ -765,6 +783,14 @@ export function PmsApp() {
             <ReportsWorkspace />
           ) : activePage === "payouts" ? (
             <PayoutsWorkspace groups={pendingPayouts.groups} onPay={payStaffPayout} />
+          ) : activePage === "loans" ? (
+            <LoansWorkspace
+              loans={visibleLoans}
+              staff={staff}
+              currentStaffId={user.id}
+              canCreate={can(user, "loans.create")}
+              onRecord={recordStaffLoan}
+            />
           ) : activePage === "queries" ? (
             <QueriesWorkspace
               queries={visibleQueries}
@@ -839,6 +865,7 @@ export function PmsApp() {
               canManageStaff={can(user, "staff.manage")}
               onReviewDamage={() => undefined}
               queries={visibleQueries}
+              loans={visibleLoans}
               canIssueQuery={can(user, "queries.issue")}
               onIssueQuery={(staffId) => {
                 setQueryIssueStaffId(staffId)

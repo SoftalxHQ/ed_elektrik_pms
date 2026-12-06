@@ -128,6 +128,25 @@ export interface StockMovement {
   notes?: string
 }
 
+export type StaffLoanSource = "Admin" | "Query"
+
+export interface StaffLoan {
+  id: string
+  reference: string
+  staffId: string
+  staffName: string
+  staffEmail?: string
+  issuedByStaffId: string
+  issuedByName: string
+  reason: string
+  amountKobo: number
+  remainingKobo: number
+  source: StaffLoanSource
+  queryId?: string
+  recordedAt: string
+  createdAt: string
+}
+
 export type StaffQueryStatus = "Awaiting response" | "Responded" | "Approved" | "Cancelled"
 
 export interface StaffQuery {

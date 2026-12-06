@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { ChevronDown } from "lucide-react"
 
 export type SearchableOption = {
@@ -39,6 +40,7 @@ export function SearchableSelect({
   const inputId = id ?? generatedId
   const listId = `${inputId}-list`
   const rootRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -83,7 +85,9 @@ export function SearchableSelect({
   useEffect(() => {
     if (!open) return
     function onPointerDown(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return
+      setOpen(false)
     }
     function onReposition() {
       placeMenu()
@@ -151,11 +155,12 @@ export function SearchableSelect({
           }}
         />
         <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A908C]" />
-        {open && (
+        {open && typeof document !== "undefined" && createPortal(
           <ul
+            ref={listRef}
             id={listId}
             role="listbox"
-            className="fixed z-[80] max-h-[220px] overflow-y-auto rounded border border-[#E3E4DD] bg-white py-1 shadow-[0_12px_32px_rgb(16_21_19_/_16%)]"
+            className="fixed z-[90] max-h-[220px] overflow-y-auto rounded border border-[#E3E4DD] bg-white py-1 shadow-[0_12px_32px_rgb(16_21_19_/_16%)]"
             style={{ top: menu.top, left: menu.left, width: menu.width }}
           >
             {choices.length ? (
@@ -176,7 +181,8 @@ export function SearchableSelect({
             ) : (
               <li className="px-2.5 py-2 text-[11px] text-[#858C87]">{emptyMessage}</li>
             )}
-          </ul>
+          </ul>,
+          document.body,
         )}
       </div>
     </label>

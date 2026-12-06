@@ -18,6 +18,7 @@ import {
   UsersRound,
   Wallet,
   X,
+  Banknote,
 } from "lucide-react"
 import { can, canAny, type PermissionKey } from "@/lib/permissions"
 
@@ -30,6 +31,7 @@ export type PageKey =
   | "returns"
   | "damage"
   | "queries"
+  | "loans"
   | "ledger"
   | "payments"
   | "payouts"
@@ -47,6 +49,7 @@ export const PAGE_KEYS: PageKey[] = [
   "returns",
   "damage",
   "queries",
+  "loans",
   "ledger",
   "payments",
   "payouts",
@@ -77,6 +80,7 @@ const navigation = [
       { key: "returns", label: "Material returns", icon: Package },
       { key: "damage", label: "Damage reports", icon: ShieldAlert },
       { key: "queries", label: "Staff queries", icon: FileQuestion },
+      { key: "loans", label: "Loans", icon: Banknote },
       { key: "ledger", label: "Stock ledger", icon: ClipboardCheck },
       { key: "payments", label: "Payments", icon: Wallet },
       { key: "payouts", label: "Pending payouts", icon: Wallet },
@@ -104,6 +108,7 @@ const pagePermission: Partial<Record<PageKey, PermissionKey | PermissionKey[]>> 
   returns: "inventory.return",
   damage: "damage.view",
   queries: "queries.view",
+  loans: "loans.view",
   ledger: "inventory.ledger",
   payments: "payments.view",
   payouts: "payments.create",

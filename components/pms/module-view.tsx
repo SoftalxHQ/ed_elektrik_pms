@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Bell, CircleDollarSign, ClipboardList, Download, Package, Plus, ShieldAlert, Trash2, Upload, UsersRound, Wrench, X } from "lucide-react"
 import type { PageKey } from "./sidebar"
-import { staffRoles, type DamageReport, type MaterialRecord, type StaffQuery, type StaffRecord, type JobRecord, type StockMovement } from "./types"
+import { staffRoles, type DamageReport, type MaterialRecord, type StaffLoan, type StaffQuery, type StaffRecord, type JobRecord, type StockMovement } from "./types"
 import type { SessionRecord, RecordKind } from "./create-record-dialog"
 import { CompanySettingsCard } from "./company-settings-card"
 import { useCompanySettings } from "./company-settings-context"
@@ -44,11 +44,12 @@ interface ModuleViewProps {
   onDeleteNotice?: (id: string) => void
   onDeleteAllNotices?: () => void
   queries?: StaffQuery[]
+  loans?: StaffLoan[]
   canIssueQuery?: boolean
   onIssueQuery?: (staffId: string) => void
 }
 
-const configuration: Record<Exclude<PageKey, "overview" | "jobs" | "activity" | "payouts" | "queries" | "reports">, { title: string; kicker: string; description: string; icon: typeof Package; action?: { label: string; kind: RecordKind } }> = {
+const configuration: Record<Exclude<PageKey, "overview" | "jobs" | "activity" | "payouts" | "queries" | "loans" | "reports">, { title: string; kicker: string; description: string; icon: typeof Package; action?: { label: string; kind: RecordKind } }> = {
   staff: { title: "Staff", kicker: "WORKFORCE", description: "Manage staff profiles and account status.", icon: UsersRound, action: { label: "Add staff", kind: "staff" } },
   materials: { title: "Material management", kicker: "MATERIAL ACCOUNTABILITY", description: "Keep a clear record of catalogue items and reported usage.", icon: Package, action: { label: "Record usage", kind: "usage" } },
   issuance: { title: "Material issuance", kicker: "PICKUP WORKFLOW", description: "Issue available materials to staff.", icon: Package },
@@ -188,6 +189,7 @@ function StaffDirectory({
   staff,
   jobs,
   queries,
+  loans,
   filteredStaff,
   visibleStaff,
   staffSearch,
@@ -219,6 +221,7 @@ function StaffDirectory({
   staff: StaffRecord[]
   jobs: JobRecord[]
   queries: StaffQuery[]
+  loans: StaffLoan[]
   filteredStaff: StaffRecord[]
   visibleStaff: StaffRecord[]
   staffSearch: string
@@ -351,6 +354,7 @@ function StaffDirectory({
           payments={payments}
           reports={reports}
           queries={queries}
+          loans={loans}
           onClose={onCloseProfile}
         />
       )}
@@ -360,7 +364,7 @@ function StaffDirectory({
   )
 }
 
-export function ModuleView({ page, jobs, staff, catalog, movements, damageReports, payments, reports, onCreate, canCreate = true, onImportPayments, pendingPayoutCount = 0, onOpenPayouts, onUpdateStaff, onEditStaff, canManageStaff = false, viewer, showCompanySettings = false, onCompanySettingsSaved, notices = [], onMarkNoticeRead, onMarkAllNoticesRead, onDeleteNotice, onDeleteAllNotices, queries = [], canIssueQuery = false, onIssueQuery }: ModuleViewProps) {
+export function ModuleView({ page, jobs, staff, catalog, movements, damageReports, payments, reports, onCreate, canCreate = true, onImportPayments, pendingPayoutCount = 0, onOpenPayouts, onUpdateStaff, onEditStaff, canManageStaff = false, viewer, showCompanySettings = false, onCompanySettingsSaved, notices = [], onMarkNoticeRead, onMarkAllNoticesRead, onDeleteNotice, onDeleteAllNotices, queries = [], loans = [], canIssueQuery = false, onIssueQuery }: ModuleViewProps) {
   const company = useCompanySettings()
   const [importPaymentsOpen, setImportPaymentsOpen] = useState(false)
   const [staffSearch, setStaffSearch] = useState("")
@@ -372,7 +376,7 @@ export function ModuleView({ page, jobs, staff, catalog, movements, damageReport
   const pageCount = Math.max(1, Math.ceil(filteredStaff.length / 8))
   const visibleStaff = filteredStaff.slice((Math.min(staffPageIndex, pageCount) - 1) * 8, Math.min(staffPageIndex, pageCount) * 8)
   const profileStaff = staff.find((member) => member.id === profileStaffId)
-  if (page === "overview" || page === "jobs" || page === "reports" || page === "activity" || page === "payouts" || page === "queries" || page === "materials" || page === "issuance" || page === "returns" || page === "damage" || page === "ledger") return null
+  if (page === "overview" || page === "jobs" || page === "reports" || page === "activity" || page === "payouts" || page === "queries" || page === "loans" || page === "materials" || page === "issuance" || page === "returns" || page === "damage" || page === "ledger") return null
   const config = configuration[page]
   const heading = <Heading title={page === "payments" ? `${company.name} payments` : config.title} kicker={page === "payments" ? `PAYMENT TRACKING · ${company.currency}` : config.kicker} description={config.description} action={canCreate ? config.action : undefined} extra={page === "payments" && canCreate ? <>
     {onImportPayments ? <button type="button" className="button-secondary" onClick={() => setImportPaymentsOpen(true)}><Upload size={16} /> Import payments</button> : null}
@@ -385,6 +389,7 @@ export function ModuleView({ page, jobs, staff, catalog, movements, damageReport
       staff={staff}
       jobs={jobs}
       queries={queries ?? []}
+      loans={loans ?? []}
       filteredStaff={filteredStaff}
       visibleStaff={visibleStaff}
       staffSearch={staffSearch}
@@ -430,7 +435,7 @@ export function ModuleView({ page, jobs, staff, catalog, movements, damageReport
     )
   }
 
-  return <div className="flex flex-col gap-5">{heading}{viewer && <StaffProfilePanel member={viewer} jobs={jobs} catalog={catalog} movements={movements} damageReports={damageReports} payments={payments} reports={reports} queries={queries} allowPasswordChange />}{showCompanySettings && onCompanySettingsSaved && <CompanySettingsCard settings={company} onSaved={onCompanySettingsSaved} />}</div>
+  return <div className="flex flex-col gap-5">{heading}{viewer && <StaffProfilePanel member={viewer} jobs={jobs} catalog={catalog} movements={movements} damageReports={damageReports} payments={payments} reports={reports} queries={queries} loans={loans} allowPasswordChange />}{showCompanySettings && onCompanySettingsSaved && <CompanySettingsCard settings={company} onSaved={onCompanySettingsSaved} />}</div>
 }
 
 function NotificationsInbox({

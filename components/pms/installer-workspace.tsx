@@ -15,6 +15,8 @@ export function InstallerWorkspace({
   onOpenJobs,
   onOpenReports,
   onOpenPayments,
+  onOpenLoans,
+  outstandingLoanKobo = 0,
   onCreateReport,
   onCreateUsage,
   onCreateDamage,
@@ -32,6 +34,8 @@ export function InstallerWorkspace({
   onOpenJobs: () => void
   onOpenReports: () => void
   onOpenPayments: () => void
+  onOpenLoans?: () => void
+  outstandingLoanKobo?: number
   onCreateReport: (jobFn?: string, status?: ReportStatus) => void
   onCreateUsage: () => void
   onCreateDamage: () => void
@@ -89,6 +93,7 @@ export function InstallerWorkspace({
               {canConsume && <ActionButton icon={Package} label="Record material usage" onClick={onCreateUsage} />}
               {canSubmitDamage && <ActionButton icon={ShieldAlert} label="Report damaged material" onClick={onCreateDamage} />}
               {canViewPayments && <ActionButton icon={CircleDollarSign} label="View payment history" onClick={onOpenPayments} />}
+              {onOpenLoans && <ActionButton icon={CircleDollarSign} label="View loans" onClick={onOpenLoans} />}
             </div>
           </section>
           <section className="surface-card p-4 sm:p-5">
@@ -98,6 +103,7 @@ export function InstallerWorkspace({
               <ActivityRow label="Material usage lines" value={usedLines} />
               <ActivityRow label="Damage awaiting review" value={pendingDamageCount} />
               <ActivityRow label="Payments recorded" value={formatMoney(totalPaidKobo / 100, company.currency)} />
+              <ActivityRow label="Outstanding loan" value={formatMoney(outstandingLoanKobo / 100, company.currency)} onClick={onOpenLoans} />
             </div>
           </section>
         </div>

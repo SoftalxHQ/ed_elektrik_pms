@@ -9,7 +9,7 @@ import type { SessionRecord } from "./create-record-dialog"
 import { formatMoney } from "@/lib/company-settings"
 import { useCompanySettings } from "./company-settings-context"
 import { getLocationBalance, staffLocation } from "./inventory-ledger"
-import type { DamageReport, JobRecord, MaterialRecord, StaffQuery, StaffRecord, StockMovement } from "./types"
+import type { DamageReport, JobRecord, MaterialRecord, StaffLoan, StaffQuery, StaffRecord, StockMovement } from "./types"
 
 export function StaffProfileDialog({
   member,
@@ -20,6 +20,7 @@ export function StaffProfileDialog({
   payments,
   reports,
   queries = [],
+  loans = [],
   onClose,
 }: {
   member: StaffRecord
@@ -30,6 +31,7 @@ export function StaffProfileDialog({
   payments: SessionRecord[]
   reports: SessionRecord[]
   queries?: StaffQuery[]
+  loans?: StaffLoan[]
   onClose: () => void
 }) {
   useEffect(() => {
@@ -64,6 +66,7 @@ export function StaffProfileDialog({
             payments={payments}
             reports={reports}
             queries={queries}
+            loans={loans}
             embedded
           />
         </div>
@@ -83,6 +86,7 @@ export function StaffProfilePanel({
   payments,
   reports,
   queries = [],
+  loans = [],
   embedded = false,
   allowPasswordChange = false,
 }: {
@@ -94,6 +98,7 @@ export function StaffProfilePanel({
   payments: SessionRecord[]
   reports: SessionRecord[]
   queries?: StaffQuery[]
+  loans?: StaffLoan[]
   embedded?: boolean
   allowPasswordChange?: boolean
 }) {
@@ -105,7 +110,7 @@ export function StaffProfilePanel({
   const memberReports = reports.filter((report) => report.staffId === member.id)
   const memberQueries = queries.filter((query) => query.staffId === member.id)
   const approvedQueries = memberQueries.filter((query) => query.status === "Approved")
-  const outstandingLoanKobo = approvedQueries.reduce((sum, query) => sum + (query.loanRemainingKobo || 0), 0)
+  const outstandingLoanKobo = loans.filter((loan) => loan.staffId === member.id).reduce((sum, loan) => sum + loan.remainingKobo, 0)
   const held = catalog.flatMap((material) => {
     const quantity = getLocationBalance(movements, material.id, staffLocation(member.id))
     return quantity > 0 ? [`${material.name}: ${quantity} ${material.unit}`] : []
