@@ -4,9 +4,30 @@ import {
 } from "./company-settings"
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
+export const THEME_STORAGE_KEY = "pms-theme-css"
+const THEME_STYLE_ID = "pms-theme"
+
+export const THEME_BOOT_SCRIPT = `(function(){try{var v=JSON.parse(localStorage.getItem("${THEME_STORAGE_KEY}")||"{}");var css="";for(var k in v){if(Object.prototype.hasOwnProperty.call(v,k)&&typeof v[k]==="string")css+=k+":"+v[k]+";";}if(!css)return;var el=document.getElementById("${THEME_STYLE_ID}");if(!el){el=document.createElement("style");el.id="${THEME_STYLE_ID}";document.head.appendChild(el);}el.textContent=":root{"+css+"}";if(v["--background"]){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",v["--background"]);}}catch(e){}})();`
+
+function writeThemeStyle(vars: Record<string, string>) {
+  if (typeof document === "undefined") return
+  const css = Object.entries(vars)
+    .filter(([, value]) => typeof value === "string")
+    .map(([name, value]) => `${name}:${value};`)
+    .join("")
+  if (!css) return
+  let el = document.getElementById(THEME_STYLE_ID) as HTMLStyleElement | null
+  if (!el) {
+    el = document.createElement("style")
+    el.id = THEME_STYLE_ID
+    document.head.appendChild(el)
+  }
+  el.textContent = `:root{${css}}`
+}
 
 export function applyCompanyTheme(
   settings: Pick<CompanySettings, "primaryColor" | "inkColor" | "canvasColor">,
+  options?: { persist?: boolean },
 ) {
   if (typeof document === "undefined") return
   const primary = asHex(settings.primaryColor, defaultCompanySettings.primaryColor)
@@ -15,22 +36,43 @@ export function applyCompanyTheme(
   const hover = mixHex(primary, "#000000", 0.12)
   const soft = mixHex(primary, "#FFFFFF", 0.42)
   const onPrimary = contrastOn(primary)
-  const root = document.documentElement
-  root.style.setProperty("--primary", primary)
-  root.style.setProperty("--primary-hover", hover)
-  root.style.setProperty("--primary-soft", soft)
-  root.style.setProperty("--primary-foreground", onPrimary)
-  root.style.setProperty("--ring", primary)
-  root.style.setProperty("--chart-1", primary)
-  root.style.setProperty("--sidebar-primary", primary)
-  root.style.setProperty("--sidebar-ring", primary)
-  root.style.setProperty("--foreground", ink)
-  root.style.setProperty("--card-foreground", ink)
-  root.style.setProperty("--popover-foreground", ink)
-  root.style.setProperty("--sidebar", ink)
-  root.style.setProperty("--background", canvas)
+  const vars: Record<string, string> = {
+    "--primary": primary,
+    "--primary-hover": hover,
+    "--primary-soft": soft,
+    "--primary-foreground": onPrimary,
+    "--ring": primary,
+    "--chart-1": primary,
+    "--sidebar-primary": primary,
+    "--sidebar-ring": primary,
+    "--foreground": ink,
+    "--card-foreground": ink,
+    "--popover-foreground": ink,
+    "--sidebar": ink,
+    "--background": canvas,
+  }
+  writeThemeStyle(vars)
   const themeMeta = document.querySelector('meta[name="theme-color"]')
   if (themeMeta) themeMeta.setAttribute("content", canvas)
+  if (options?.persist !== false) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(vars))
+    } catch {
+      /* private mode */
+    }
+  }
+}
+
+export function applyStoredCompanyTheme() {
+  if (typeof document === "undefined") return
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY)
+    if (!raw) return
+    const vars = JSON.parse(raw) as Record<string, string>
+    writeThemeStyle(vars)
+  } catch {
+    /* ignore */
+  }
 }
 
 function asHex(value: string | undefined, fallback: string) {

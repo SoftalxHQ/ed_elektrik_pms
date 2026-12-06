@@ -1,6 +1,8 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import Script from 'next/script'
 import { AppProviders } from '@/components/pms/app-toast'
+import { THEME_BOOT_SCRIPT } from '@/lib/company-theme'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -46,6 +48,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
+        <Script id="pms-theme-boot" strategy="beforeInteractive">
+          {THEME_BOOT_SCRIPT}
+        </Script>
         <AppProviders>
           {children}
         </AppProviders>
