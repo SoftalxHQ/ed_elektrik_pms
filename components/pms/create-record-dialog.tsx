@@ -318,7 +318,7 @@ export function CreateRecordDialog({
               <div className="form-grid"><SelectField label="Primary role" value={values.role} onChange={(value) => update("role", value)} options={[...staffRoles]} /><SelectField label="Account status" value={values.status} onChange={(value) => update("status", value)} options={["Pending activation", "Active", "Suspended"]} /></div>
               <StaffSelect id="new-staff-supervisor" label="Assigned supervisor" value={values.supervisorId} onChange={(value) => { update("supervisorId", value); update("supervisor", staff.find((member) => member.id === value)?.name ?? "") }} staff={staff.filter((member) => member.status === "Active")} allowEmpty emptyLabel="No supervisor" />
               <TextField label="Residential address" value={values.address} onChange={(value) => update("address", value)} placeholder="Optional" />
-              <div className="form-note"><strong>{values.role}</strong><span> {roleDescriptions[values.role as StaffRecord["role"]]} A temporary password is emailed. There is no public sign-up.</span></div>
+              <div className="form-note"><strong>{values.role}</strong><span> {roleDescriptions[values.role as StaffRecord["role"]]} A link to choose a password is emailed. There is no public sign-up.</span></div>
             </>}
             {kind === "material" && <>
               <div className="form-grid"><Field label="Material name" value={values.name} onChange={(value) => update("name", value)} required placeholder="e.g. Electrical cable" /><Field label="Material code / SKU" value={values.code} onChange={(value) => update("code", value)} placeholder="Optional" /></div>

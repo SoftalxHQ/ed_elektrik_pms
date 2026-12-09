@@ -341,7 +341,7 @@ function StaffDirectory({
             </div>
           </>
         ) : (
-          <EmptyPanel icon={UsersRound} title="No staff members yet" description="Add a staff member. A temporary password is emailed so they can sign in. There is no public sign-up." action={canCreate ? { label: "Add staff", onClick: () => onCreate("staff") } : undefined} />
+          <EmptyPanel icon={UsersRound} title="No staff members yet" description="Add a staff member. They receive an email with a link to choose a password. There is no public sign-up." action={canCreate ? { label: "Add staff", onClick: () => onCreate("staff") } : undefined} />
         )}
       </section>
       {profileStaff && (

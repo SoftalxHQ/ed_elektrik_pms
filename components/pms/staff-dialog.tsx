@@ -189,7 +189,7 @@ export function StaffDialog({
                   </label>
                 </div>
                 {isEdit && <Field label="Reset password" type="password" value={password} onChange={setPassword} placeholder="Leave blank to keep current password" />}
-                {!isEdit && <p className="form-hint">A temporary password is emailed to this person. There is no public sign-up.</p>}
+                {!isEdit && <p className="form-hint">They receive an email with a link to choose a password. There is no public sign-up.</p>}
                 <StaffSelect
                   id="staff-supervisor"
                   label="Assigned supervisor"
